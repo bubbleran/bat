@@ -546,26 +546,18 @@ def test_load_eval_config_rejects_unsupported_judge_provider(tmp_path) -> None:
         load_eval_config(tmp_path, eval_yaml)
 
 
-def test_judge_client_does_not_inherit_model_base_url(monkeypatch) -> None:
+def test_judge_model_does_not_inherit_model_base_url(monkeypatch) -> None:
     """S4-C2: the judge's base_url is its own, never the model's BASE_URL."""
     from eval.engine import judge
     from eval.engine.contracts import JudgeSpec
 
-    captured: dict[str, object] = {}
-
-    class _FakeConfig:
-        def __init__(self, **kwargs) -> None:
-            captured.update(kwargs)
-
-    monkeypatch.setattr(judge, "ChatModelClientConfig", _FakeConfig)
-    monkeypatch.setattr(judge, "ChatModelClient", lambda **kwargs: None)
+    configs = []
+    monkeypatch.setattr("bat.init_model", configs.append)
     monkeypatch.setenv("BASE_URL", "http://model-under-test:11434")
 
-    judge.Judge(JudgeSpec(provider="openai", model="m")).client(
-        "relevance", True
-    )
+    judge.Judge(JudgeSpec(provider="openai", model="m")).model(False)
 
-    assert captured["base_url"] is None
+    assert configs[0].base_url is None
 
 
 def test_stop_agent_process_signals_whole_group(monkeypatch) -> None:

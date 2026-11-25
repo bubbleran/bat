@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 from typer.testing import CliRunner
 
@@ -325,7 +326,8 @@ def test_eval_run_warns_when_it_cannot_read_the_privacy_floor(
     assert "cmd" in captured
 
 
-# What bat-adk prints last when a required remote agent does not answer.
+# What the previous bat-adk API prints last when a remote agent does not
+# answer.
 CARD_ERROR = (
     "ValueError: Failed to load and validate agent configuration: Network "
     "communication error fetching agent card from "
@@ -355,18 +357,27 @@ def _run_an_agent_that_stops(tmp_path, monkeypatch, last_line: str):
     return agent, runner.invoke(app, ["eval", "run", "netops"])
 
 
+@pytest.mark.parametrize(
+    "last_line",
+    [
+        CARD_ERROR,
+        "ConnectionError: Agent 'Hermes' does not answer: All connection "
+        "attempts failed",
+    ],
+    ids=["previous-api", "toolkit"],
+)
 def test_eval_run_explains_an_agent_that_stops_on_a_missing_dependency(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, last_line
 ) -> None:
-    agent, result = _run_an_agent_that_stops(tmp_path, monkeypatch, CARD_ERROR)
+    agent, result = _run_an_agent_that_stops(tmp_path, monkeypatch, last_line)
 
     assert result.exit_code == 1
     assert "netops stopped before it was ready (exit code 1)" in result.output
-    assert "http://localhost:9301/.well-known/agent-card.json" in result.output
-    assert "`required: false` in netops/config.yaml" in result.output
+    assert last_line in result.output
+    assert "remove it from netops/config.yaml" in result.output
     log = agent / "eval" / "output" / "T0" / "agent-0.log"
     assert str(log) in result.output
-    assert CARD_ERROR in log.read_text(encoding="utf-8")
+    assert last_line in log.read_text(encoding="utf-8")
 
 
 def test_eval_run_reports_any_other_startup_error_without_the_hint(
@@ -378,4 +389,4 @@ def test_eval_run_reports_any_other_startup_error_without_the_hint(
 
     assert result.exit_code == 1
     assert error in result.output
-    assert "required: false" not in result.output
+    assert "remove it from" not in result.output

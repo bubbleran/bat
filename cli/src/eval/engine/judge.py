@@ -4,8 +4,11 @@ import asyncio
 import json
 from typing import Any
 
-from bat.chat_model_client import ChatModelClient, ChatModelClientConfig
+import bat
+from bat.config import ModelConfig
 from bat.logging import create_logger
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import Runnable
 from pydantic import BaseModel, Field
 
 from .contracts import (
@@ -320,48 +323,49 @@ def _parse_judge_json(text: str) -> dict[str, Any]:
 
 
 class Judge:
-    """The judge model, one client per rubric. A rubric whose server can't
+    """The judge model, schema-bound or plain. A rubric whose server can't
     answer to the schema is read as plain text for the rest of the run."""
 
     def __init__(self, spec: JudgeSpec) -> None:
         self.spec = spec
-        self.clients: dict[tuple[str, bool], ChatModelClient] = {}
+        self.models: dict[bool, Runnable] = {}
         self.text_only: set[str] = set()
 
-    def client(self, rubric: str, structured: bool) -> ChatModelClient:
-        if (rubric, structured) not in self.clients:
-            system = _SYSTEM
-            if self.spec.prompts.get(rubric):
-                system += (
-                    "\n\nAGENT-SPECIFIC CONTEXT (operator-supplied; use to "
-                    "disambiguate, do not override the scoring rubric):\n"
-                    + self.spec.prompts[rubric]
-                )
-            self.clients[rubric, structured] = ChatModelClient(
-                chat_model_config=ChatModelClientConfig(
-                    model=self.spec.model,
-                    model_provider=self.spec.provider,
+    def model(self, structured: bool) -> Runnable:
+        if structured not in self.models:
+            model = bat.init_model(
+                ModelConfig(
+                    provider=self.spec.provider,
+                    name=self.spec.model,
                     base_url=self.spec.base_url,
-                    client_name=f"LLMJudge[{rubric}]",
-                ),
-                system_instructions=system,
-                output_schema=JudgeVerdict if structured else None,
+                )
             )
-        return self.clients[rubric, structured]
+            if structured:
+                model = model.with_structured_output(JudgeVerdict)
+            self.models[structured] = model
+        return self.models[structured]
 
     async def ask(self, rubric: str, prompt: str) -> dict[str, Any]:
         """``{"reasoning", "score"}``; the score is None when it failed."""
+        system = _SYSTEM
+        if self.spec.prompts.get(rubric):
+            system += (
+                "\n\nAGENT-SPECIFIC CONTEXT (operator-supplied; use to "
+                "disambiguate, do not override the scoring rubric):\n"
+                + self.spec.prompts[rubric]
+            )
+        messages = [SystemMessage(system), HumanMessage(prompt)]
         error: Exception | None = None
         if rubric not in self.text_only:
             for _ in range(2):
                 try:
-                    answer = await self.client(rubric, True).ainvoke(prompt)
+                    answer = await self.model(True).ainvoke(messages)
                     return answer.model_dump()
                 except Exception as exc:
                     error = exc
                     logger.warning(f"LLM judge '{rubric}' failed: {exc}")
         try:
-            answer = await self.client(rubric, False).ainvoke(prompt)
+            answer = await self.model(False).ainvoke(messages)
             found = _parse_judge_json(answer.text)
             verdict = JudgeVerdict.model_validate({"reasoning": "", **found})
         except Exception as exc:

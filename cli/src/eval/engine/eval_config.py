@@ -4,12 +4,15 @@ from pathlib import Path
 from typing import Any, get_args
 
 import yaml
-from bat.chat_model_client.config import ModelProvider
+from bat.config import ModelConfig
 
 from .contracts import EvalConfig, JudgeSpec, ModelSpec
 from .judge import RUBRICS
 
-PROVIDERS = sorted(get_args(ModelProvider))
+# ModelConfig.provider is Optional[Literal[...]]: the Literal's values.
+PROVIDERS = sorted(
+    get_args(get_args(ModelConfig.model_fields["provider"].annotation)[0])
+)
 
 DEFAULT_EVAL_YAML = """\
 evaluation:
