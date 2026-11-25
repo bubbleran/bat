@@ -17,12 +17,9 @@ from set.settings import set_config
 
 from .agent import (
     BAT_ADK_VERSION,
-    agent_class_name,
     api_key_line,
     bat_adk_extras,
-    graph_substitutions,
     resolve_telemetry_privacy,
-    write_llm_clients,
 )
 from .agent import TEMPLATES_DIR as AGENT_TEMPLATES_DIR
 from .rendering import (
@@ -147,7 +144,6 @@ def add_agent_to_blueprint(
     port: int | None,
     model: str,
     model_provider: str,
-    clients: list[str] | None,
     force: bool,
     telemetry_privacy: str | None,
     reasoning_effort: str | None,
@@ -178,13 +174,11 @@ def add_agent_to_blueprint(
 
     substitutions = {
         "AGENT_NAME": directory,
-        "AGENT_CLASS_NAME": agent_class_name(name),
         "BLUEPRINT_NAME": blueprint_root.name,
         "PORT": str(port),
         "MODEL": model,
         "MODEL_PROVIDER": model_provider,
         "TELEMETRY_PRIVACY_FLOOR": floor,
-        **graph_substitutions(clients),
     }
     files = {
         template: render(TEMPLATES_DIR / "agent" / template, substitutions)
@@ -206,8 +200,5 @@ def add_agent_to_blueprint(
     )
     return [
         *written,
-        *write_llm_clients(
-            agent_dir / "src" / "llm_clients", clients=clients, force=force
-        ),
         _add_compose_services(blueprint_root, directory, replace=force),
     ]

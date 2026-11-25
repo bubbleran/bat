@@ -4,7 +4,7 @@ from pathlib import Path
 import typer
 from typer.core import TyperGroup
 
-from create.agent import create_agent_scaffold, write_llm_clients
+from create.agent import create_agent_scaffold
 from create.blueprint import add_agent_to_blueprint, create_blueprint_scaffold
 from eval.commands import eval_init, eval_plot, eval_run, eval_show
 from image import build_image, project_dir, push_image
@@ -51,7 +51,7 @@ class BannerGroup(TyperGroup):
 
 app = typer.Typer(cls=BannerGroup)
 init_app = typer.Typer(help="Create new BAT resources.")
-add_app = typer.Typer(help="Add new components to existing BAT agents.")
+add_app = typer.Typer(help="Add an agent to a blueprint.")
 set_app = typer.Typer(
     help="Set an agent's config.yaml, or the image settings in the Makefile."
 )
@@ -81,7 +81,6 @@ eval_app.command(
 manifests_app.command("aifabric")(generate_aifabric)
 manifests_app.command("composition-model")(generate_composition_model)
 
-_CLIENTS_EXAMPLE = "reformulator,planner,executor"
 _REASONING_EFFORT = typer.Option(
     None,
     "--reasoning-effort",
@@ -122,26 +121,9 @@ def _directory_name(name: str) -> str:
     return name
 
 
-def _parse_clients(raw: str | None) -> list[str] | None:
-    if raw is None:
-        return None
-    clients = [name.strip() for name in raw.split(",") if name.strip()]
-    if not clients:
-        raise typer.BadParameter(
-            f"Provide at least one client name, for example: {_CLIENTS_EXAMPLE}"
-        )
-    return clients
-
-
 @init_app.command("agent")
 def create_new_agent(
     name: str = typer.Argument(help="Name of the agent directory to create."),
-    clients: str | None = typer.Option(
-        None,
-        "--clients",
-        "-c",
-        help=f"Comma-separated LLM client names, e.g. {_CLIENTS_EXAMPLE}",
-    ),
     output_dir: Path = typer.Option(
         Path("."),
         "--output-dir",
@@ -171,26 +153,22 @@ def create_new_agent(
         "--privacy",
         help=(
             "Lowest telemetry privacy level this agent allows "
-            "(none|content|names|full), passed to its AgentApplication as "
-            "telemetry_privacy_floor. Default: none. config.yaml can raise "
-            "it but never lower it."
+            "(none|content|names|full), passed to bat.init_telemetry as "
+            "privacy_floor in __main__.py. Default: none. config.yaml can "
+            "raise it but never lower it."
         ),
     ),
     reasoning_effort: str | None = _REASONING_EFFORT,
     service_tier: str | None = _SERVICE_TIER,
 ) -> None:
-    name = _directory_name(name)
-    # The folder is lowercased; the class names keep the casing typed.
-    target_dir = output_dir / name.lower()
+    target_dir = output_dir / _directory_name(name).lower()
     try:
         created = create_agent_scaffold(
             target_dir,
             force=force,
-            clients=_parse_clients(clients),
             port=port,
             model=model,
             model_provider=model_provider,
-            class_name_source=name,
             telemetry_privacy=telemetry_privacy,
             reasoning_effort=reasoning_effort,
             service_tier=service_tier,
@@ -248,45 +226,10 @@ def create_new_blueprint(
     typer.echo("Next: cd into it and run `bat add agent <name>`.")
 
 
-@add_app.command("client")
-def add_new_client(
-    clients: str = typer.Argument(
-        help=f"Comma-separated LLM client names, e.g. {_CLIENTS_EXAMPLE}"
-    ),
-    force: bool = typer.Option(
-        False,
-        "--force",
-        "-f",
-        help="Overwrite client files that already exist.",
-    ),
-) -> None:
-    llm_clients_dir = Path.cwd() / "src" / "llm_clients"
-    if not llm_clients_dir.is_dir():
-        fail(
-            "Current directory must contain src/llm_clients. Run this "
-            "command from the root of an existing agent."
-        )
-
-    created = write_llm_clients(
-        llm_clients_dir, clients=_parse_clients(clients), force=force
-    )
-    typer.secho(
-        f"Updated LLM clients in: {llm_clients_dir.resolve()}",
-        fg=typer.colors.GREEN,
-    )
-    typer.echo(f"Files written: {len(created)}")
-
-
 @add_app.command("agent")
 def add_new_agent(
     name: str = typer.Argument(
         help="Name of the agent to add to the blueprint."
-    ),
-    clients: str | None = typer.Option(
-        None,
-        "--clients",
-        "-c",
-        help="Comma-separated LLM client names to generate.",
     ),
     port: int | None = typer.Option(
         None,
@@ -310,8 +253,9 @@ def add_new_agent(
         "--privacy",
         help=(
             "Lowest telemetry privacy level this agent allows "
-            "(none|content|names|full), passed to its AgentApplication in "
-            "app.py. Default: none. Each agent of a blueprint has its own."
+            "(none|content|names|full), passed to bat.init_telemetry as "
+            "privacy_floor in app.py. Default: none. Each agent of a "
+            "blueprint has its own."
         ),
     ),
     reasoning_effort: str | None = _REASONING_EFFORT,
@@ -329,7 +273,6 @@ def add_new_agent(
             port=port,
             model=model,
             model_provider=model_provider,
-            clients=_parse_clients(clients),
             force=force,
             telemetry_privacy=telemetry_privacy,
             reasoning_effort=reasoning_effort,

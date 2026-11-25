@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import bat
 import yaml
 from typer.testing import CliRunner
 
@@ -36,9 +37,12 @@ def test_add_agent_creates_the_agent_package(tmp_path, monkeypatch) -> None:
         "config.yaml",
         "src/__init__.py",
         "src/graph.py",
-        "src/llm_clients/__init__.py",
     ]:
         assert (agent / name).exists(), f"Missing agent file: {name}"
+    assert not (agent / "src" / "llm_clients").exists()
+    app_py = (agent / "app.py").read_text(encoding="utf-8")
+    assert "bat.BATAgentServer(" in app_py
+    assert '"/ping"' in app_py
     # Everything that belongs to the blueprint must NOT be duplicated here.
     for name in ["pyproject.toml", "Dockerfile", "Makefile", "__main__.py"]:
         assert not (agent / name).exists(), f"{name} belongs to the blueprint"
@@ -57,6 +61,22 @@ def test_add_agent_config_points_at_its_own_card_and_port(
     assert config["agent_card"] == "netops/agent.json"
     assert config["endpoint"]["port"] == 9309
 
+
+
+def test_a_blueprint_agents_graph_is_one_the_executor_serves(
+    tmp_path, monkeypatch, scaffolded_graph
+) -> None:
+    """Built from the blueprint root, as the dispatcher runs it."""
+    monkeypatch.chdir(tmp_path)
+    ollama = ["--model-provider", "ollama"]
+    runner.invoke(app, ["init", "blueprint", "demo", *ollama])
+    monkeypatch.chdir(tmp_path / "demo")
+    runner.invoke(app, ["add", "agent", "netops", *ollama])
+    monkeypatch.setenv("CONFIG_PATH", "netops/config.yaml")
+
+    graph = scaffolded_graph(tmp_path / "demo", "netops.src")
+
+    bat.BATAgentExecutor(graph, "netops")
 
 def test_compose_services_share_one_image(tmp_path, monkeypatch) -> None:
     """One binary serves every agent, so every service runs the same image;
@@ -238,18 +258,18 @@ def test_add_agent_rejects_a_python_keyword(tmp_path, monkeypatch) -> None:
 
 
 def test_blueprint_agent_passes_no_floor_by_default(
-    tmp_path, monkeypatch, floor_given_to_the_application
+    tmp_path, monkeypatch, floor_given_to_telemetry
 ) -> None:
     root = _blueprint(tmp_path, monkeypatch)
     runner.invoke(app, ["add", "agent", "netops"])
 
-    assert floor_given_to_the_application(root, "netops") == "none"
+    assert floor_given_to_telemetry(root, "netops") == "none"
 
 
 def test_each_blueprint_agent_has_its_own_floor(
-    tmp_path, monkeypatch, floor_given_to_the_application
+    tmp_path, monkeypatch, floor_given_to_telemetry
 ) -> None:
-    """The floor is an argument of each agent's AgentApplication, so agents
+    """The floor is an argument of each agent's init_telemetry, so agents
     sharing one binary still have their own."""
     root = _blueprint(tmp_path, monkeypatch)
     runner.invoke(
@@ -257,8 +277,8 @@ def test_each_blueprint_agent_has_its_own_floor(
     )
     runner.invoke(app, ["add", "agent", "hermes"])
 
-    assert floor_given_to_the_application(root, "netops") == "names"
-    assert floor_given_to_the_application(root, "hermes") == "none"
+    assert floor_given_to_telemetry(root, "netops") == "names"
+    assert floor_given_to_telemetry(root, "hermes") == "none"
 
 
 def test_add_agent_rejects_an_unknown_floor_before_writing(

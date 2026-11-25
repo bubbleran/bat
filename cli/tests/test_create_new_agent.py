@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import bat
 import yaml
 from typer.testing import CliRunner
 
@@ -52,8 +53,6 @@ def test_create_new_agent_custom_name(tmp_path, monkeypatch) -> None:
         root / "__main__.py",
         root / "src" / "__init__.py",
         root / "src" / "graph.py",
-        root / "src" / "llm_clients" / "__init__.py",
-        root / "src" / "llm_clients" / "example_client.py",
         root / "tests" / "__init__.py",
         root / "agent.json",
         root / "agent.spec",
@@ -109,6 +108,8 @@ def test_create_new_agent_custom_name(tmp_path, monkeypatch) -> None:
     assert "name: gpt-6-luna" in config_content
     assert "provider: openai" in config_content
     assert "telemetry:" in config_content
+    assert "type: memory" in config_content
+    assert "checkpoints" not in config_content
 
     env_content = (root / ".env").read_text(encoding="utf-8")
     assert "OPENAI_API_KEY=" in env_content
@@ -116,13 +117,24 @@ def test_create_new_agent_custom_name(tmp_path, monkeypatch) -> None:
     assert "PORT=" not in env_content
 
     graph_content = (root / "src" / "graph.py").read_text(encoding="utf-8")
-    assert (
-        "from .llm_clients.example_client import ExampleClient" in graph_content
-    )
-    assert "class DemoAgentGraph(AgentGraph):" in graph_content
-    assert "self.example_client = ExampleClient(" in graph_content
-    assert "DemoAgentGraph.NODE_1" not in graph_content
+    assert "async def build_graph(" in graph_content
+    assert "create_agent(" in graph_content
+    assert not (root / "src" / "llm_clients").exists()
 
+
+
+def test_the_scaffolded_graph_is_one_the_executor_serves(
+    tmp_path, monkeypatch, scaffolded_graph
+) -> None:
+    """With no MCP server, remote agent, model server or API key."""
+    monkeypatch.chdir(tmp_path)
+    runner.invoke(
+        app, ["init", "agent", "demo_agent", "--model-provider", "ollama"]
+    )
+
+    graph = scaffolded_graph(tmp_path / "demo_agent", "src")
+
+    bat.BATAgentExecutor(graph, "demo_agent")  # raises without `messages`
 
 def test_create_new_agent_pyproject_name_from_camel_case(
     tmp_path, monkeypatch
@@ -139,7 +151,7 @@ def test_create_new_agent_pyproject_name_from_camel_case(
     assert 'name = "rngagent"' in pyproject_content
 
 
-def test_create_new_agent_lowercases_directory_but_keeps_class_casing(
+def test_create_new_agent_lowercases_the_directory(
     tmp_path, monkeypatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
@@ -152,11 +164,6 @@ def test_create_new_agent_lowercases_directory_but_keeps_class_casing(
     assert root.exists()
     assert not Path("SLA-agent").exists()
 
-    # ... while the State/Graph class names keep the original casing.
-    graph_content = (root / "src" / "graph.py").read_text(encoding="utf-8")
-    assert "class SLAAgentState(AgentState):" in graph_content
-    assert "class SLAAgentGraph(AgentGraph):" in graph_content
-
     # Directory-derived names follow the lowercase folder name.
     agent_json_content = (root / "agent.json").read_text(encoding="utf-8")
     assert '"name": "sla-agent"' in agent_json_content
@@ -164,62 +171,10 @@ def test_create_new_agent_lowercases_directory_but_keeps_class_casing(
     assert "REPO ?= sla-agent" in makefile_content
 
 
-def test_create_new_agent_rejects_empty_clients_option(
-    tmp_path, monkeypatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    result = runner.invoke(app, ["init", "agent", "rng", "--clients", " , "])
-
-    assert result.exit_code != 0
-    assert "Provide at least one client name" in result.output
 
 
-def test_create_new_agent_with_custom_clients(tmp_path, monkeypatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    result = runner.invoke(
-        app, ["init", "agent", "rng", "--clients", "talk, discuss"]
-    )
-
-    assert result.exit_code == 0
-    root = Path("rng")
-
-    talk_client = root / "src" / "llm_clients" / "talk_client.py"
-    discuss_client = root / "src" / "llm_clients" / "discuss_client.py"
-    example_client = root / "src" / "llm_clients" / "example_client.py"
-
-    assert talk_client.exists()
-    assert discuss_client.exists()
-    assert not example_client.exists()
-
-    talk_content = talk_client.read_text(encoding="utf-8")
-    discuss_content = discuss_client.read_text(encoding="utf-8")
-
-    assert "class TalkClient(ChatModelClient):" in talk_content
-    assert 'client_name="TalkClient"' in talk_content
-    assert "class DiscussClient(ChatModelClient):" in discuss_content
-    assert 'client_name="DiscussClient"' in discuss_content
-
-    graph_content = (root / "src" / "graph.py").read_text(encoding="utf-8")
-    assert "from .llm_clients.talk_client import TalkClient" in graph_content
-    assert (
-        "from .llm_clients.discuss_client import DiscussClient" in graph_content
-    )
-    assert "self.talk_client = TalkClient(" in graph_content
-    assert "self.discuss_client = DiscussClient(" in graph_content
-    assert "RngGraph.NODE_1" not in graph_content
 
 
-def test_add_new_client_from_existing_agent_root(tmp_path, monkeypatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    init_result = runner.invoke(app, ["init", "agent", "api"])
-    assert init_result.exit_code == 0
-
-    monkeypatch.chdir("api")
-    result = runner.invoke(app, ["add", "client", "talk,discuss"])
-
-    assert result.exit_code == 0
-    assert Path("src", "llm_clients", "talk_client.py").exists()
-    assert Path("src", "llm_clients", "discuss_client.py").exists()
 
 
 def test_create_new_agent_errors_for_non_empty_target_without_force(
@@ -240,45 +195,19 @@ def test_create_new_agent_with_force_overwrites_existing_graph(
     tmp_path, monkeypatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    first = runner.invoke(app, ["init", "agent", "api", "--clients", "talk"])
+    first = runner.invoke(app, ["init", "agent", "api"])
     assert first.exit_code == 0
 
     graph_path = Path("api", "src", "graph.py")
     original_graph = graph_path.read_text(encoding="utf-8")
     graph_path.write_text("# stale", encoding="utf-8")
 
-    second = runner.invoke(
-        app, ["init", "agent", "api", "--clients", "plan", "--force"]
-    )
+    second = runner.invoke(app, ["init", "agent", "api", "--force"])
     assert second.exit_code == 0
 
-    updated_graph = graph_path.read_text(encoding="utf-8")
-    assert updated_graph != "# stale"
-    assert updated_graph != original_graph
-    assert "from .llm_clients.plan_client import PlanClient" in updated_graph
+    assert graph_path.read_text(encoding="utf-8") == original_graph
 
 
-def test_create_new_agent_clients_are_normalized_and_deduplicated(
-    tmp_path, monkeypatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    result = runner.invoke(
-        app,
-        [
-            "init",
-            "agent",
-            "norm",
-            "--clients",
-            "Talk, talk , TALK_CLIENT, __, planner-agent",
-        ],
-    )
-
-    assert result.exit_code == 0
-    root = Path("norm", "src", "llm_clients")
-
-    assert (root / "talk_client.py").exists()
-    assert not (root / "talk_client_client.py").exists()
-    assert (root / "planner_agent_client.py").exists()
 
 
 def test_create_new_agent_writes_custom_config_values(
@@ -313,45 +242,10 @@ def test_create_new_agent_writes_custom_config_values(
     assert not Path("envagent", ".env.template").exists()
 
 
-def test_add_new_client_force_overwrites_existing_client_file(
-    tmp_path, monkeypatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    init_result = runner.invoke(
-        app, ["init", "agent", "api", "--clients", "talk"]
-    )
-    assert init_result.exit_code == 0
-
-    monkeypatch.chdir("api")
-    talk_client_path = Path("src", "llm_clients", "talk_client.py")
-    talk_client_path.write_text("# stale", encoding="utf-8")
-
-    result = runner.invoke(app, ["add", "client", "talk", "--force"])
-
-    assert result.exit_code == 0
-    assert "# stale" not in talk_client_path.read_text(encoding="utf-8")
 
 
-def test_add_new_client_rejects_empty_client_input(
-    tmp_path, monkeypatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    init_result = runner.invoke(app, ["init", "agent", "api"])
-    assert init_result.exit_code == 0
-
-    monkeypatch.chdir("api")
-    result = runner.invoke(app, ["add", "client", " , "])
-
-    assert result.exit_code != 0
-    assert "Provide at least one client name" in result.output
 
 
-def test_add_new_client_requires_agent_root(tmp_path, monkeypatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    result = runner.invoke(app, ["add", "client", "talk"])
-
-    assert result.exit_code == 1
-    assert "src/llm_clients" in result.output
 
 
 def test_build_command_runs_docker_build(monkeypatch, tmp_path) -> None:
@@ -541,18 +435,18 @@ def test_set_config_requires_at_least_one_option(tmp_path, monkeypatch) -> None:
 
 
 def test_agent_passes_no_floor_by_default(
-    tmp_path, monkeypatch, floor_given_to_the_application
+    tmp_path, monkeypatch, floor_given_to_telemetry
 ) -> None:
-    """Without the flag the floor is AgentApplication's own default: none,
+    """Without the flag the floor is init_telemetry's own default: none,
     and config.yaml alone decides."""
     monkeypatch.chdir(tmp_path)
     runner.invoke(app, ["init", "agent", "demo_agent"])
 
-    assert floor_given_to_the_application(tmp_path / "demo_agent") == "none"
+    assert floor_given_to_telemetry(tmp_path / "demo_agent") == "none"
 
 
 def test_agent_passes_the_requested_floor(
-    tmp_path, monkeypatch, floor_given_to_the_application
+    tmp_path, monkeypatch, floor_given_to_telemetry
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
@@ -562,7 +456,7 @@ def test_agent_passes_the_requested_floor(
     )
 
     assert result.exit_code == 0, result.output
-    assert floor_given_to_the_application(tmp_path / "demo_agent") == (
+    assert floor_given_to_telemetry(tmp_path / "demo_agent") == (
         "content"
     )
 
@@ -590,7 +484,7 @@ def test_no_placeholder_survives_in_a_scaffolded_agent(
 
     placeholder = re.compile(r"(__|\*\*)[A-Z][A-Z_]*[A-Z](__|\*\*)")
     monkeypatch.chdir(tmp_path)
-    runner.invoke(app, ["init", "agent", "demo_agent", "-c", "planner"])
+    runner.invoke(app, ["init", "agent", "demo_agent"])
 
     leftovers = {
         str(path.relative_to(tmp_path)): placeholder.findall(
