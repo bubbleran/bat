@@ -88,7 +88,7 @@ def _refuse_redacted_spans(target: AgentTarget) -> None:
 def _agent_url(config_path: Path) -> str:
     """Where the agent listens, its config.yaml's endpoint read as the ADK
     reads it."""
-    from bat.agent.config import EndpointConfig
+    from bat.config import EndpointConfig
 
     config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     try:
@@ -98,7 +98,7 @@ def _agent_url(config_path: Path) -> str:
     url = (endpoint.url or "http://localhost").rstrip("/")
     if "://" not in url:
         url = "http://" + url
-    return f"{url}:{endpoint.port or 9900}"
+    return f"{url}:{endpoint.port}"
 
 
 @contextlib.contextmanager
@@ -178,11 +178,15 @@ def _why_it_stopped(target: AgentTarget, code: int, log_path: Path) -> str:
     reason = f"{name} stopped before it was ready (exit code {code})"
     if last:
         reason += f":\n    {last}"
-    if "agent card" in last or "MCP server" in last:
+    if (
+        "agent card" in last
+        or "MCP server" in last
+        or "does not answer" in last
+    ):
         config = target.config_path.relative_to(target.project_root)
         reason += (
             "\n  It can't reach a remote agent or MCP server it requires: "
-            f"start it first, or mark it `required: false` in {config}."
+            f"start it first, or remove it from {config}."
         )
     return reason + f"\n  Agent log: {log_path}"
 

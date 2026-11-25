@@ -82,7 +82,7 @@ def test_an_answer_without_a_verdict_is_an_error() -> None:
 
 
 class _StructuredJudge:
-    """A schema-bound judge client: ``invoke`` returns the verdict or raises."""
+    """A schema-bound judge model: ``ainvoke`` returns the verdict or raises."""
 
     def __init__(self, outcomes: list) -> None:
         self.outcomes = list(outcomes)
@@ -97,7 +97,7 @@ class _StructuredJudge:
 
 
 class _TextJudge:
-    """A judge client without a schema: ``invoke`` returns a message."""
+    """A judge model without a schema: ``ainvoke`` returns a message."""
 
     def __init__(self, answers: list[str]) -> None:
         self.answers = list(answers)
@@ -110,7 +110,7 @@ class _TextJudge:
 
 def _judge(structured, text=None) -> Judge:
     judge = Judge(JudgeSpec(provider="openai", model="judge"))
-    judge.client = lambda rubric, schema: structured if schema else text
+    judge.model = lambda schema: structured if schema else text
     return judge
 
 
@@ -164,6 +164,18 @@ def test_without_structured_output_the_answer_is_read_as_text() -> None:
     assert len(structured.prompts) == 2
     assert len(text.prompts) == 2
 
+
+
+def test_a_structured_answer_of_none_falls_back_to_text() -> None:
+    """A model may return no parsed verdict instead of raising."""
+    structured = _StructuredJudge([None, None])
+    text = _TextJudge(['{"reasoning": "ok", "score": 0.4}'])
+    judge = _judge(structured, text)
+
+    result = asyncio.run(judge.ask("relevance", "prompt"))
+
+    assert result == {"reasoning": "ok", "score": 0.4}
+    assert "relevance" in judge.text_only
 
 def test_a_judge_that_never_scores_properly_leaves_no_score() -> None:
     structured = _StructuredJudge([ValueError("bad"), ValueError("bad")])
