@@ -80,8 +80,8 @@ def _refuse_redacted_spans(target: AgentTarget) -> None:
             fail(
                 f"Can't evaluate {name}: its telemetry privacy floor is "
                 f'"{floor.level}" ({floor.location}), which redacts the spans '
-                'the eval reads. Set telemetry_privacy_floor="none" there '
-                "while you evaluate."
+                'the eval reads. Set the floor to "none" there while you '
+                "evaluate."
             )
 
 

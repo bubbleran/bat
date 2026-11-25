@@ -234,29 +234,34 @@ def test_a_dispatcher_importing_the_named_agent_runs_any_of_them(
     assert unwired_agent_warning(target) is None
 
 
+def _app_calling(call: str) -> str:
+    return f"import bat\n\ndef run():\n    {call}\n"
+
+
 def _app_passing_floor(value: str) -> str:
-    return (
-        "from bat.agent import AgentApplication\n"
-        "\n"
-        "def run():\n"
-        f"    AgentApplication(telemetry_privacy_floor={value}).run()\n"
+    return _app_calling(
+        f'bat.init_telemetry(config, "netops", privacy_floor={value})'
     )
 
 
 @pytest.mark.parametrize(
-    ("value", "level"),
+    ("call", "level"),
     [
-        ('"full"', "full"),
-        ('"Content"', "content"),
-        ("TelemetryPrivacy.NAMES", "names"),
+        ('bat.init_telemetry(config, "netops", privacy_floor="full")', "full"),
+        ('bat.init_telemetry(config, "netops", "Content")', "content"),
+        (
+            "AgentApplication(telemetry_privacy_floor=TelemetryPrivacy.NAMES)",
+            "names",
+        ),
     ],
+    ids=["keyword", "positional", "old-api"],
 )
 def test_privacy_floor_is_read_from_the_agents_code(
-    tmp_path: Path, value: str, level: str
+    tmp_path: Path, call: str, level: str
 ) -> None:
     _write_blueprint(tmp_path, "netops")
     (tmp_path / "netops" / "app.py").write_text(
-        _app_passing_floor(value), encoding="utf-8"
+        _app_calling(call), encoding="utf-8"
     )
 
     floors = privacy_floors(resolve_agent_target(tmp_path / "netops"))
