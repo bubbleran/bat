@@ -14,7 +14,9 @@ model:
   # reasoning_effort: low              # optional; supported by gpt-5 and later
   # service_tier: flex                 # optional; values depend on the provider
 
-checkpoints: false
+persistence:                           # where conversations are kept between messages
+  type: memory                         # memory | sqlite | postgres; the last two need
+                                       # their bat-adk extra and a url
 
 telemetry:
   # service_name: __AGENT_NAME__       # optional (defaults to the agent name)
@@ -22,10 +24,10 @@ telemetry:
   # privacy: none                      # none (default) | content | names | full
   output: []                           # telemetry is ON when output has >=1 entry
 
+# Every remote agent and MCP server listed must answer when the agent starts.
 # remote-agents:
 #   - name: Other Agent
 #     url: http://localhost:9901
-#     protocol: a2a
 
 # mcp-servers:
 #   - name: my-mcp

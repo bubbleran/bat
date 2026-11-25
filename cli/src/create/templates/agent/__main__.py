@@ -1,13 +1,28 @@
-from bat.agent import AgentApplication
-from src.graph import (
-    __AGENT_CLASS_NAME__AgentGraph,
-    __AGENT_CLASS_NAME__AgentState,
-)
+import asyncio
+
+import bat
+from bat.server import ping_route
+
+from src.graph import build_graph
+
+
+async def main() -> None:
+    config = bat.load_agent_config()
+    card = bat.load_agent_card(config.agent_card)
+    bat.init_telemetry(
+        config,
+        service_name=card.name,
+        privacy_floor="__TELEMETRY_PRIVACY_FLOOR__",
+    )
+    checkpointer = await bat.init_checkpointer(config.persistence)
+    graph = await build_graph(config, checkpointer)
+    server = bat.BATAgentServer(
+        card, config, bat.BATAgentExecutor(graph, card.name)
+    )
+    # docker-compose's healthcheck polls /ping.
+    server.app.add_route("/ping", ping_route, methods=["GET"])
+    await server.serve()
+
 
 if __name__ == "__main__":
-    agent = AgentApplication(
-        AgentGraphType=__AGENT_CLASS_NAME__AgentGraph,
-        AgentStateType=__AGENT_CLASS_NAME__AgentState,
-        telemetry_privacy_floor="__TELEMETRY_PRIVACY_FLOOR__",
-    )
-    agent.run()
+    asyncio.run(main())

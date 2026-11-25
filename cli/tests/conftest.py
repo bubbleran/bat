@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import runpy
 import sys
 from pathlib import Path
 
+import bat
 import pytest
 
 
@@ -24,38 +26,63 @@ def _no_image_settings(monkeypatch) -> None:
 
 
 @pytest.fixture
-def floor_given_to_the_application(monkeypatch):
-    """Start a generated entrypoint and return the privacy floor it passed.
+def floor_given_to_telemetry(monkeypatch):
+    """Start a generated entrypoint and return the privacy floor it gives
+    ``bat.init_telemetry``.
 
     ``start(project_root)`` runs a standalone agent's ``__main__.py``;
-    ``start(project_root, agent)`` calls a blueprint agent's ``run()``, the way
-    the dispatcher does. AgentApplication is replaced by a recorder, so
-    nothing binds a port or builds a model.
+    ``start(project_root, agent)`` calls a blueprint agent's ``run()``, the
+    way the dispatcher does. The real config and card load; the recorder
+    stops the agent before it builds a model or binds a port.
     """
     # Every generated project brings a top-level `src`: import it fresh.
     touched = {"src"}
     recorded: list[dict] = []
 
-    class _Recorder:
-        def __init__(self, **kwargs) -> None:
-            recorded.append(kwargs)
+    class _Started(Exception):
+        pass
 
-        def run(self) -> None:
-            pass
+    def init_telemetry(config, **kwargs) -> None:
+        recorded.append(kwargs)
+        raise _Started
 
     def start(project_root: Path, agent: str | None = None) -> str:
         monkeypatch.syspath_prepend(str(project_root))
-        monkeypatch.setattr("bat.agent.AgentApplication", _Recorder)
+        monkeypatch.chdir(project_root)
+        # The generated .env must not leak into os.environ.
+        monkeypatch.setattr("bat.config.load_dotenv", lambda: None)
+        monkeypatch.setattr("bat.init_telemetry", init_telemetry)
         if agent is not None:
             touched.add(agent)
+            monkeypatch.setenv("CONFIG_PATH", f"{agent}/config.yaml")
         _forget(touched)
-        if agent is None:
-            runpy.run_path(
-                str(project_root / "__main__.py"), run_name="__main__"
-            )
-        else:
-            importlib.import_module(agent).run()
-        return recorded[-1]["telemetry_privacy_floor"]
+        with pytest.raises(_Started):
+            if agent is None:
+                runpy.run_path(
+                    str(project_root / "__main__.py"), run_name="__main__"
+                )
+            else:
+                importlib.import_module(agent).run()
+        return recorded[-1]["privacy_floor"]
 
     yield start
+    _forget(touched)
+
+
+@pytest.fixture
+def scaffolded_graph(monkeypatch):
+    """``build(project_root, package)``: the graph ``<package>.graph`` of a
+    generated project builds from ``project_root``, offline and without a
+    checkpointer."""
+    touched: set[str] = set()
+
+    def build(project_root: Path, package: str):
+        monkeypatch.syspath_prepend(str(project_root))
+        monkeypatch.chdir(project_root)
+        touched.add(package.split(".")[0])
+        _forget(touched)
+        graph = importlib.import_module(f"{package}.graph")
+        return asyncio.run(graph.build_graph(bat.load_agent_config(), None))
+
+    yield build
     _forget(touched)
