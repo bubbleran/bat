@@ -12,8 +12,8 @@ BAT-CLI lets you focus on **agent behavior**, not on the lifecycle plumbing arou
 
 You should be familiar with:
 
-- **BAT-ADK basics** — what an Agent Application, an Agent Card (`agent.json`) and an Agent Configuration (`config.yaml`) are, since the CLI generates and operates on them.
-- **The agent project layout** — a BAT agent is a Python project managed with [uv](https://docs.astral.sh/uv/): `agent.json`, `config.yaml`, `pyproject.toml`, a `.env`, and a `src/` package holding the graph and the LLM clients.
+- **BAT-ADK basics** — how an agent serves its LangGraph graph over A2A (`bat.BATAgentExecutor`, `bat.BATAgentServer`), and what an Agent Card (`agent.json`) and an Agent Configuration (`config.yaml`) are, since the CLI generates and operates on them.
+- **The agent project layout** — a BAT agent is a Python project managed with [uv](https://docs.astral.sh/uv/): `agent.json`, `config.yaml`, `pyproject.toml`, a `.env`, and a `src/` package holding the graph.
 - **A2A** — agents expose an A2A server over HTTP. The evaluation talks to your agent only through that endpoint.
 
 ## Command Tree at a Glance
@@ -23,7 +23,6 @@ bat
 ├── init
 │   ├── agent
 │   │   ├── <name>
-│   │   ├── --clients, -c
 │   │   ├── --output-dir, -o
 │   │   ├── --force, -f
 │   │   ├── --port
@@ -38,12 +37,8 @@ bat
 │       ├── --force, -f
 │       └── --model-provider
 ├── add
-│   ├── client
-│   │   ├── <clients>
-│   │   └── --force, -f
 │   └── agent
 │       ├── <name>
-│       ├── --clients, -c
 │       ├── --port
 │       ├── --model
 │       ├── --model-provider
@@ -144,27 +139,27 @@ The image installs from the lockfile (`uv sync --frozen`), so a blueprint needs 
 
 ### Creating an agent
 
-`bat init agent <name>` produces a complete, runnable agent project: `agent.json`, `config.yaml`, `pyproject.toml`, a `Dockerfile` and `Makefile`, a `.env`, and a `src/` package with the **AgentGraph** and the **LLM clients**. The flags fill in the generated files:
+`bat init agent <name>` produces a complete, runnable agent project: `agent.json`, `config.yaml`, `pyproject.toml`, a `Dockerfile` and `Makefile`, a `.env`, `__main__.py` and a `src/` package with the graph.
 
-- `--clients` generates one **ChatModelClient** per name you give.
+- `src/graph.py` has `build_graph(config, checkpointer)`, which returns LangChain's `create_agent` with the model of `config.yaml`, the tools of its `mcp-servers`, and its `remote-agents` as tools. Write the system prompt there, or return a graph of your own.
+- `__main__.py` is the toolkit's async `main`: it loads `config.yaml` and the card, starts telemetry, opens the checkpointer of `persistence` (`memory` in a new agent), and serves the graph with `bat.BATAgentExecutor` and `bat.BATAgentServer`, plus `/ping` for the healthcheck.
+
+The flags fill in the generated files:
+
 - `--port`, `--model` and `--model-provider` go into `config.yaml` (`endpoint.port`, `model.name`, `model.provider`). `--model` defaults to `gpt-6-luna`.
 - `--reasoning-effort` and `--service-tier` set `model.reasoning_effort` and `model.service_tier`; without them both stay commented out, so the provider's defaults apply. A reasoning effort is supported by gpt-5 and later.
-
-### Adding clients later
-
-`bat add client <names>` adds **ChatModelClient** scaffolds to an existing agent. Run it from the agent root (it expects `src/llm_clients/`); it refuses to overwrite files unless `--force` is given. This keeps the "one client per LLM role" pattern (`reformulator`, `planner`, `executor`, ...) the same whether clients are created up front or later.
 
 ### Telemetry privacy floor
 
 An agent's `telemetry.privacy` in `config.yaml` says how much of its internals may leave the process: `none` (the default) | `content` | `names` | `full`, each level redacting everything the one below it does. See [bat-adk.md](../../adk/docs/bat-adk.md) for what each level covers.
 
-`config.yaml` can be edited wherever the agent runs, so for a packaged agent it is a default, not a guarantee. The **floor** closes that gap: a minimum that `config.yaml` can raise but never lower (the effective level is `max(floor, config.yaml)`). Every scaffolded agent passes it where it builds its application:
+`config.yaml` can be edited wherever the agent runs, so for a packaged agent it is a default, not a guarantee. The **floor** closes that gap: a minimum that `config.yaml` can raise but never lower (the effective level is `max(floor, config.yaml)`). Every scaffolded agent passes it where it starts telemetry:
 
 ```python
-AgentApplication(
-    AgentGraphType=NetopsAgentGraph,
-    AgentStateType=NetopsAgentState,
-    telemetry_privacy_floor="content",
+bat.init_telemetry(
+    config,
+    service_name=card.name,
+    privacy_floor="content",
 )
 ```
 
@@ -375,7 +370,7 @@ For each entry in `models`, the eval:
 4. Runs every task `k` times, scores the episodes, writes the results.
 5. Stops the agent.
 
-A model whose agent fails to start is reported and skipped; the others still run. When the agent stops before it is ready, the eval prints the last line of its log and, if a remote agent or MCP server it requires didn't answer, tells you to start it or mark it `required: false`. A failing attempt is recorded as an `error` episode and does not stop the run.
+A model whose agent fails to start is reported and skipped; the others still run. When the agent stops before it is ready, the eval prints the last line of its log and, if a remote agent or MCP server it requires didn't answer, tells you to start it or remove it from the agent's `config.yaml`. A failing attempt is recorded as an `error` episode and does not stop the run.
 
 In a blueprint, `bat eval run` warns when `__main__.py` never names the agent, since `uv run . <agent>` would then likely be refused.
 
