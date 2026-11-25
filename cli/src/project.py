@@ -192,8 +192,8 @@ class PrivacyFloor:
 
 
 def privacy_floors(target: AgentTarget) -> list[PrivacyFloor]:
-    """Every ``telemetry_privacy_floor=`` in the agent's code, its
-    virtualenv and tests left out."""
+    """Every privacy floor the agent's code passes, its virtualenv and
+    tests left out."""
     floors: list[PrivacyFloor] = []
     for path in sorted(target.agent_dir.rglob("*.py")):
         folders = path.relative_to(target.agent_dir).parts[:-1]
@@ -205,14 +205,24 @@ def privacy_floors(target: AgentTarget) -> list[PrivacyFloor]:
             continue
         location = path.relative_to(target.project_root).as_posix()
         for node in ast.walk(tree):
-            for keyword in getattr(node, "keywords", []):
-                if keyword.arg == "telemetry_privacy_floor":
-                    floors.append(
-                        PrivacyFloor(
-                            f"{location}:{keyword.value.lineno}",
-                            _privacy_level(keyword.value),
-                        )
+            if not isinstance(node, ast.Call):
+                continue
+            # bat.init_telemetry takes it by keyword or as its third
+            # argument; the old AgentApplication as telemetry_privacy_floor.
+            values = [
+                keyword.value
+                for keyword in node.keywords
+                if keyword.arg in ("privacy_floor", "telemetry_privacy_floor")
+            ]
+            name = getattr(node.func, "attr", getattr(node.func, "id", None))
+            if name == "init_telemetry" and len(node.args) > 2:
+                values.append(node.args[2])
+            for value in values:
+                floors.append(
+                    PrivacyFloor(
+                        f"{location}:{value.lineno}", _privacy_level(value)
                     )
+                )
     return floors
 
 

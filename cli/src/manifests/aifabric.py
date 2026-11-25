@@ -477,7 +477,7 @@ def _telemetry(
             warnings.append(
                 f"{agent.directory}: telemetry.privacy is '{privacy}' in "
                 "config.yaml, but the operator does not render it: on the "
-                "cluster only the agent's telemetry_privacy_floor applies."
+                "cluster only the privacy floor in the agent's code applies."
             )
         for output in settings.get("output") or []:
             url = output.get("endpoint")

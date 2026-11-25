@@ -248,11 +248,12 @@ def test_eval_run_lets_the_shell_override_the_dotenv(
 
 
 def _write_app(agent: Path, floor: str) -> None:
+    """An app.py passing ``floor``, the arguments after the service name."""
     (agent / "app.py").write_text(
-        "from bat.agent import AgentApplication\n"
+        "import bat\n"
         "\n"
         "def run():\n"
-        f"    AgentApplication(telemetry_privacy_floor={floor}).run()\n",
+        f'    bat.init_telemetry(config, "netops", {floor})\n',
         encoding="utf-8",
     )
 
@@ -263,7 +264,7 @@ def test_eval_run_refuses_an_agent_whose_privacy_floor_is_above_none(
     """At `full` the spans hide prompts, results and tool names: the run
     would score answers only, with nothing to say why."""
     agent = _write_blueprint_with_agent(tmp_path)
-    _write_app(agent, '"full"')
+    _write_app(agent, 'privacy_floor="full"')
     captured: dict = {}
     _patch_eval(monkeypatch, captured, agent)
     monkeypatch.chdir(tmp_path)
@@ -273,15 +274,31 @@ def test_eval_run_refuses_an_agent_whose_privacy_floor_is_above_none(
     assert result.exit_code == 1
     assert "Can't evaluate netops" in result.output
     assert '"full" (netops/app.py:4)' in result.output
-    assert 'telemetry_privacy_floor="none"' in result.output
+    assert 'Set the floor to "none" there' in result.output
     assert "cmd" not in captured  # the agent was never started
+
+
+def test_eval_run_refuses_a_floor_passed_positionally(
+    tmp_path, monkeypatch
+) -> None:
+    agent = _write_blueprint_with_agent(tmp_path)
+    _write_app(agent, '"content"')
+    captured: dict = {}
+    _patch_eval(monkeypatch, captured, agent)
+    monkeypatch.chdir(tmp_path)
+
+    result = runner.invoke(app, ["eval", "run", "netops"])
+
+    assert result.exit_code == 1
+    assert '"content" (netops/app.py:4)' in result.output
+    assert "cmd" not in captured
 
 
 def test_eval_run_accepts_a_privacy_floor_of_none(
     tmp_path, monkeypatch
 ) -> None:
     agent = _write_blueprint_with_agent(tmp_path)
-    _write_app(agent, '"none"')
+    _write_app(agent, 'privacy_floor="none"')
     captured: dict = {}
     _patch_eval(monkeypatch, captured, agent)
     monkeypatch.chdir(tmp_path)
@@ -296,7 +313,7 @@ def test_eval_run_warns_when_it_cannot_read_the_privacy_floor(
     tmp_path, monkeypatch
 ) -> None:
     agent = _write_blueprint_with_agent(tmp_path)
-    _write_app(agent, "FLOOR")
+    _write_app(agent, "privacy_floor=FLOOR")
     captured: dict = {}
     _patch_eval(monkeypatch, captured, agent)
     monkeypatch.chdir(tmp_path)
