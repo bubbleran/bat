@@ -19,7 +19,7 @@ async def main() -> None:
     server = bat.BATAgentServer(
         card, config, bat.BATAgentExecutor(graph, card.name)
     )
-    # docker-compose's healthcheck polls /ping.
+    # Healthchecks poll /ping.
     server.app.add_route("/ping", ping_route, methods=["GET"])
     await server.serve()
 
