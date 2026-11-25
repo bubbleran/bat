@@ -22,6 +22,7 @@ PROVIDER_API_KEY_VAR = {
     "nvidia": "NVIDIA_API_KEY",
 }
 
+
 def _words(raw: str) -> list[str]:
     """``raw`` split at case changes and non-alphanumerics: RNGClient ->
     RNG, Client."""
@@ -54,8 +55,7 @@ def api_key_line(model_provider: str) -> str:
 
 
 def resolve_telemetry_privacy(level: str | None) -> str:
-    """The ``telemetry_privacy_floor`` a scaffolded agent passes, ``none``
-    by default.
+    """The privacy floor a scaffolded agent passes, ``none`` by default.
 
     Raises:
         ValueError: On an unknown level, which bat-adk would silently read

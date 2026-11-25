@@ -122,7 +122,6 @@ def test_create_new_agent_custom_name(tmp_path, monkeypatch) -> None:
     assert not (root / "src" / "llm_clients").exists()
 
 
-
 def test_the_scaffolded_graph_is_one_the_executor_serves(
     tmp_path, monkeypatch, scaffolded_graph
 ) -> None:
@@ -135,6 +134,7 @@ def test_the_scaffolded_graph_is_one_the_executor_serves(
     graph = scaffolded_graph(tmp_path / "demo_agent", "src")
 
     bat.BATAgentExecutor(graph, "demo_agent")  # raises without `messages`
+
 
 def test_create_new_agent_pyproject_name_from_camel_case(
     tmp_path, monkeypatch
@@ -171,12 +171,6 @@ def test_create_new_agent_lowercases_the_directory(
     assert "REPO ?= sla-agent" in makefile_content
 
 
-
-
-
-
-
-
 def test_create_new_agent_errors_for_non_empty_target_without_force(
     tmp_path, monkeypatch
 ) -> None:
@@ -206,8 +200,6 @@ def test_create_new_agent_with_force_overwrites_existing_graph(
     assert second.exit_code == 0
 
     assert graph_path.read_text(encoding="utf-8") == original_graph
-
-
 
 
 def test_create_new_agent_writes_custom_config_values(
@@ -240,12 +232,6 @@ def test_create_new_agent_writes_custom_config_values(
     assert "OPENAI_API_KEY=" in env_file
     assert "MODEL=" not in env_file
     assert not Path("envagent", ".env.template").exists()
-
-
-
-
-
-
 
 
 def test_build_command_runs_docker_build(monkeypatch, tmp_path) -> None:
@@ -456,9 +442,7 @@ def test_agent_passes_the_requested_floor(
     )
 
     assert result.exit_code == 0, result.output
-    assert floor_given_to_telemetry(tmp_path / "demo_agent") == (
-        "content"
-    )
+    assert floor_given_to_telemetry(tmp_path / "demo_agent") == "content"
 
 
 def test_agent_rejects_an_unknown_telemetry_floor(

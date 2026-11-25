@@ -86,7 +86,7 @@ class _StructuredJudge:
 
     def __init__(self, outcomes: list) -> None:
         self.outcomes = list(outcomes)
-        self.prompts: list[str] = []
+        self.prompts: list[list] = []
 
     async def ainvoke(self, message):
         self.prompts.append(message)
@@ -101,7 +101,7 @@ class _TextJudge:
 
     def __init__(self, answers: list[str]) -> None:
         self.answers = list(answers)
-        self.prompts: list[str] = []
+        self.prompts: list[list] = []
 
     async def ainvoke(self, message):
         self.prompts.append(message)
@@ -165,7 +165,6 @@ def test_without_structured_output_the_answer_is_read_as_text() -> None:
     assert len(text.prompts) == 2
 
 
-
 def test_a_structured_answer_of_none_falls_back_to_text() -> None:
     """A model may return no parsed verdict instead of raising."""
     structured = _StructuredJudge([None, None])
@@ -176,6 +175,7 @@ def test_a_structured_answer_of_none_falls_back_to_text() -> None:
 
     assert result == {"reasoning": "ok", "score": 0.4}
     assert "relevance" in judge.text_only
+
 
 def test_a_judge_that_never_scores_properly_leaves_no_score() -> None:
     structured = _StructuredJudge([ValueError("bad"), ValueError("bad")])
