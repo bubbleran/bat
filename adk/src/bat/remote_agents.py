@@ -19,6 +19,7 @@ from langgraph.config import get_config, get_stream_writer
 from langgraph.func import task
 from langgraph.types import interrupt
 from opentelemetry.trace import Span
+from pydantic import JsonValue
 
 from .a2a_stream import (
     _FAILED,
@@ -74,15 +75,17 @@ class RemoteAgentClient:
         except RuntimeError:  # not inside a graph run
             return await self._request(message, session)
 
-        response = await _send_once(self, message, session)
+        response = RemoteAgentResponse.model_validate(
+            await _send_once(self, message, session)
+        )
         while response.status == _INPUT_REQUIRED:
             question = _serialize_text_and_data(response.text, response.data)
             answer = interrupt(
                 question,
                 response_schema=response.response_schema,
             )
-            response = await _send_once(
-                self, {"resume": answer}, response.session
+            response = RemoteAgentResponse.model_validate(
+                await _send_once(self, {"resume": answer}, response.session)
             )
         return response
 
@@ -198,10 +201,12 @@ async def _send_once(
     agent: RemoteAgentClient,
     message: object,
     session: RemoteTaskContext,
-) -> RemoteAgentResponse:
+) -> Dict[str, JsonValue]:
     # A LangGraph task: on resume its result comes from the checkpoint, so
-    # the remote does not get the same message twice.
-    return await agent._request(message, session.model_copy())
+    # the remote does not get the same message twice. A dict, because strict
+    # checkpoints (LANGGRAPH_STRICT_MSGPACK) restore no unlisted class.
+    reply = await agent._request(message, session.model_copy())
+    return reply.model_dump()
 
 
 async def _fetch_card(config: RemoteAgentConfig) -> AgentCard:

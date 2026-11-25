@@ -10,6 +10,7 @@ from langchain_core.language_models.fake_chat_models import (
 )
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.config import get_stream_writer
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.types import Command, interrupt
@@ -202,8 +203,14 @@ def test_remote_call_asks_the_user_and_does_not_resend_on_resume(
     assert received == [message]
 
 
+@pytest.mark.parametrize(
+    "serde",
+    # None allows only LangGraph's safe types, as LANGGRAPH_STRICT_MSGPACK.
+    [None, JsonPlusSerializer(allowed_msgpack_modules=None)],
+    ids=["default", "strict"],
+)
 def test_send_request_resumes_successive_questions_without_repeating_exchanges(
-    monkeypatch,
+    monkeypatch, serde
 ):
     requests = []
     responses = []
@@ -244,7 +251,7 @@ def test_send_request_resumes_successive_questions_without_repeating_exchanges(
         builder = StateGraph(MessagesState)
         builder.add_node(call)
         builder.add_edge(START, "call")
-        caller = builder.compile(checkpointer=InMemorySaver())
+        caller = builder.compile(checkpointer=InMemorySaver(serde=serde))
         config = {"configurable": {"thread_id": "successive"}}
 
         await caller.ainvoke({"messages": [HumanMessage("go")]}, config)

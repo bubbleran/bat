@@ -58,7 +58,7 @@ are opened in the event loop that then serves the agent.
 | `init_model(config.model)` | `model` | LangChain `BaseChatModel` |
 | `await init_mcp_clients(config.mcp_servers)` | `mcp-servers` | `MultiServerMCPClient`; a server that does not answer stops the agent |
 | `await list_mcp_tools(client, *servers)` | | `list[BaseTool]` of the named servers, or all |
-| `await init_a2a_clients(config.remote_agents)` | `remote-agents` | `dict[str, RemoteAgentClient]`: `send_request(message, session)` (a str as text, any other value as data; automatically forwards interrupts inside a graph), `as_tool()` (the model gets the reply's text and data as JSON), `card()` |
+| `await init_a2a_clients(config.remote_agents)` | `remote-agents` | `dict[str, RemoteAgentClient]`: `send_request(message, session)` (a str as text, any other value as data; automatically forwards interrupts inside a graph), `as_tool()` (the model gets the reply's text and data as JSON), `agent_card()` |
 | `await init_checkpointer(config.persistence)` | `persistence` (`memory`, `postgres`, `sqlite`) | checkpointer (Postgres: on a connection pool; SQLite: a file, for a single replica), or `None`; `BATAgentServer` keeps A2A tasks in the same database |
 | `BATAgentExecutor(graph, agent_name)` | | runs a compiled graph per A2A request |
 | `BATAgentState` | | Pydantic base state with `messages`, `data_in`, and `data_out` |
@@ -245,7 +245,7 @@ src/bat/
 ├── server.py          # BATAgentServer, load_agent_card
 ├── model.py           # init_model
 ├── mcp_tools.py       # init_mcp_clients, list_mcp_tools
-├── remote_agents.py   # init_a2a_clients, RemoteAgentClient (send_request, as_tool, card)
+├── remote_agents.py   # init_a2a_clients, RemoteAgentClient (send_request, as_tool, agent_card)
 ├── a2a_stream.py      # values ↔ A2A parts; a remote's A2A stream → RemoteAgentResponse; RemoteTaskContext
 ├── persistence.py     # init_checkpointer
 ├── telemetry/         # from the previous API plus init_telemetry; used by both
