@@ -5,7 +5,11 @@ import typer
 from typer.core import TyperGroup
 
 from create.agent import create_agent_scaffold
-from create.blueprint import add_agent_to_blueprint, create_blueprint_scaffold
+from create.blueprint import (
+    add_agent_to_blueprint,
+    create_blueprint_scaffold,
+    older_adk_warning,
+)
 from eval.commands import eval_init, eval_plot, eval_run, eval_show
 from image import build_image, project_dir, push_image
 from manifests.commands import generate_aifabric, generate_composition_model
@@ -286,6 +290,9 @@ def add_new_agent(
         fg=typer.colors.GREEN,
     )
     typer.echo(f"Files written: {len(created)}")
+    warning = older_adk_warning(blueprint_root)
+    if warning is not None:
+        typer.secho(f"Warning: {warning}", fg=typer.colors.YELLOW, err=True)
     typer.echo(f"Run it with: make {name.lower()}")
 
 

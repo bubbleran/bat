@@ -10,6 +10,7 @@ import yaml
 from typer.testing import CliRunner
 
 from cli import app
+from create.agent import BAT_ADK_VERSION
 
 runner = CliRunner()
 
@@ -62,7 +63,6 @@ def test_add_agent_config_points_at_its_own_card_and_port(
     assert config["endpoint"]["port"] == 9309
 
 
-
 def test_a_blueprint_agents_graph_is_one_the_executor_serves(
     tmp_path, monkeypatch, scaffolded_graph
 ) -> None:
@@ -77,6 +77,37 @@ def test_a_blueprint_agents_graph_is_one_the_executor_serves(
     graph = scaffolded_graph(tmp_path / "demo", "netops.src")
 
     bat.BATAgentExecutor(graph, "netops")
+
+
+def test_add_agent_warns_when_the_blueprint_pins_an_older_adk(
+    tmp_path, monkeypatch
+) -> None:
+    """A blueprint from an earlier bat-cli locks a bat-adk without the
+    toolkit the new agent imports."""
+    root = _blueprint(tmp_path, monkeypatch)
+    pyproject = root / "pyproject.toml"
+    old = pyproject.read_text(encoding="utf-8").replace(
+        f">={BAT_ADK_VERSION}", ">=2026.10.9a0"
+    )
+    pyproject.write_text(old, encoding="utf-8")
+
+    result = runner.invoke(app, ["add", "agent", "netops"])
+
+    assert result.exit_code == 0, result.output
+    assert "bat-adk>=2026.10.9a0" in result.output
+    assert f">={BAT_ADK_VERSION}" in result.output
+    assert "uv lock --upgrade-package bat-adk" in result.output
+
+
+def test_add_agent_does_not_warn_on_a_current_blueprint(
+    tmp_path, monkeypatch
+) -> None:
+    _blueprint(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["add", "agent", "netops"])
+
+    assert "uv lock --upgrade-package bat-adk" not in result.output
+
 
 def test_compose_services_share_one_image(tmp_path, monkeypatch) -> None:
     """One binary serves every agent, so every service runs the same image;
