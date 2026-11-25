@@ -21,6 +21,7 @@ dependencies = [
   "bat-adk[all]>=2026.11.25a0",
   "a2a-sdk>=1.0.0",
   "python-dotenv>=1.0.1",
+  "packaging>=24.0",
   "matplotlib>=3.8",
 ]
 

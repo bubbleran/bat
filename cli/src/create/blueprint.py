@@ -8,9 +8,12 @@ creates it empty and ``bat add agent`` fills it in.
 from __future__ import annotations
 
 import keyword
+import tomllib
 from pathlib import Path
 
 import yaml
+from packaging.requirements import Requirement
+from packaging.version import Version
 
 from project import blueprint_agents, find_blueprint_root
 from set.settings import set_config
@@ -65,6 +68,32 @@ def create_blueprint_scaffold(
             output = f"{name}.spec"
         files[output] = render(TEMPLATES_DIR / template, substitutions)
     return write_files(target_dir, files, force=True)
+
+
+def older_adk_warning(blueprint_root: Path) -> str | None:
+    """Why a new agent would not start: the blueprint allows a bat-adk
+    older than the toolkit the agent templates import."""
+    pyproject = (blueprint_root / "pyproject.toml").read_text(encoding="utf-8")
+    warning = None
+    for dependency in tomllib.loads(pyproject)["project"]["dependencies"]:
+        requirement = Requirement(dependency)
+        floors = [
+            Version(spec.version)
+            for spec in requirement.specifier
+            if spec.operator in (">=", ">", "~=")
+        ]
+        if (
+            requirement.name == "bat-adk"
+            and floors
+            and max(floors) < Version(BAT_ADK_VERSION)
+        ):
+            warning = (
+                f"{blueprint_root.name}/pyproject.toml asks for "
+                f"bat-adk{requirement.specifier}, but new agents need "
+                f">={BAT_ADK_VERSION}: raise it there and run `uv lock "
+                "--upgrade-package bat-adk`, or this agent will not start."
+            )
+    return warning
 
 
 def _agent_port(blueprint_root: Path, name: str) -> int | None:
