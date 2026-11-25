@@ -290,6 +290,6 @@ pydoc-markdown` writes it to `adk/build/docs/content/bat-adk`.
 
 ## Not here yet
 
-- Deprecation of the old API, CLI templates and docs.
+- Deprecation of the old API and docs.
 - A failure with a message for the user (`bat.AgentFailure`): still an open
   decision.
