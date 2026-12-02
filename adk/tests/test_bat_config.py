@@ -96,12 +96,23 @@ def test_a_database_without_its_extra_stops_the_load(tmp_path, monkeypatch):
         load_agent_config(_write(tmp_path, text))
 
 
-def test_port_in_url_moves_to_port(tmp_path):
-    path = _write(tmp_path, "endpoint:\n  url: http://localhost:9300/\n")
+@pytest.mark.parametrize(
+    ("url", "port"),
+    [("http://localhost:9300/", 9300), ("localhost/", 9900)],
+)
+def test_endpoint_url_gets_a_scheme_and_loses_its_port(tmp_path, url, port):
+    path = _write(tmp_path, f"endpoint:\n  url: {url}\n")
 
     endpoint = load_agent_config(path).endpoint
 
-    assert (endpoint.url, endpoint.port) == ("http://localhost", 9300)
+    assert (endpoint.url, endpoint.port) == ("http://localhost", port)
+
+
+def test_explicit_default_port_conflicting_with_url_fails(tmp_path):
+    text = "endpoint:\n  url: localhost:9300\n  port: 9900\n"
+
+    with pytest.raises(ValidationError, match="Conflicting ports"):
+        load_agent_config(_write(tmp_path, text))
 
 
 def test_unknown_privacy_level_fails(tmp_path):

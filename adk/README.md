@@ -13,7 +13,9 @@ graph and serves it over A2A.
 The previous API (`bat.agent`, `bat.prebuilt`, `bat.chat_model_client`,
 `bat.interop`) still works unchanged and is documented in
 [docs/bat-adk.md](docs/bat-adk.md). It is deprecated: its classes warn with a
-`FutureWarning`, and it will be removed in the next release.
+`FutureWarning`, and it will be removed in the next release. When migrating,
+look MCP servers and remote agents up by their `name` in config.yaml: the
+previous API also accepted the name the server or the agent's card reports.
 
 ## Installation
 
@@ -26,7 +28,6 @@ uv add bat-adk        # or: pip install bat-adk
 ```python
 import asyncio
 import bat
-from bat.server import ping_route
 from graph import build_graph          # yours: returns a compiled graph
 
 
@@ -38,7 +39,7 @@ async def main():
     graph = await build_graph(config, checkpointer)
     executor = bat.BATAgentExecutor(graph, card.name)
     server = bat.BATAgentServer(card, config, executor)
-    server.app.add_route("/bat/ping", ping_route, methods=["GET"])
+    server.app.add_route("/ping", bat.ping_route, methods=["GET"])
     await server.serve()
 
 
@@ -62,7 +63,7 @@ are opened in the event loop that then serves the agent.
 | `await init_checkpointer(config.persistence)` | `persistence` (`memory`, `postgres`, `sqlite`) | checkpointer (Postgres: on a connection pool; SQLite: a file, for a single replica), or `None`; `BATAgentServer` keeps A2A tasks in the same database |
 | `BATAgentExecutor(graph, agent_name)` | | runs a compiled graph per A2A request |
 | `BATAgentState` | | Pydantic base state with `messages`, `data_in`, and `data_out` |
-| `BATAgentServer(card, config, executor)` | `endpoint` | `serve()` / `run()`: card and JSON-RPC; add routes to `server.app`, e.g. `/bat/ping` with `bat.server.ping_route` |
+| `BATAgentServer(card, config, executor)` | `endpoint` | `serve()` / `run()`: card and JSON-RPC; add routes to `server.app`, e.g. `/ping` with `ping_route` |
 
 Every block returns a native LangChain/LangGraph object, so any of them can
 be swapped for one you build yourself.
@@ -242,7 +243,7 @@ src/bat/
 ├── config.py          # BATAgentConfig and its sections, load_agent_config
 ├── executor.py        # BATAgentExecutor
 ├── state.py           # BATAgentState: messages, data_in, data_out
-├── server.py          # BATAgentServer, load_agent_card
+├── server.py          # BATAgentServer, load_agent_card, ping_route
 ├── model.py           # init_model
 ├── mcp_tools.py       # init_mcp_clients, list_mcp_tools
 ├── remote_agents.py   # init_a2a_clients, RemoteAgentClient (send_request, as_tool, agent_card)

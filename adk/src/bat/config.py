@@ -19,24 +19,27 @@ from .telemetry import TelemetryPrivacy, parse_privacy
 logger = create_logger(__name__, "debug")
 
 class EndpointConfig(BaseModel):
-    """Where the agent is served. A port in `url` moves to `port`."""
+    """Where the agent is served. A port in `url` moves to `port`; a `url`
+    without a scheme gets `http://`."""
 
     url: Optional[str] = None
     port: int = 9900
 
     @model_validator(mode="after")
     def _split_port_from_url(self) -> Self:
-        url = self.url or ""
-        raw = url if "://" in url else f"http://{url}"
-        parts = urlsplit(raw)
-        if parts.port is not None:
-            if self.port != 9900 and self.port != parts.port:
-                raise ValueError(
-                    f"Conflicting ports: url has ':{parts.port}' but "
-                    f"endpoint.port is {self.port}. Set the port in one place."
-                )
-            self.port = parts.port
-            self.url = raw.replace(f":{parts.port}", "", 1).rstrip("/")
+        if self.url:
+            url = self.url if "://" in self.url else f"http://{self.url}"
+            port = urlsplit(url).port
+            if port is not None:
+                if "port" in self.model_fields_set and self.port != port:
+                    raise ValueError(
+                        f"Conflicting ports: url has ':{port}' but "
+                        f"endpoint.port is {self.port}. Set the port in one "
+                        "place."
+                    )
+                self.port = port
+                url = url.replace(f":{port}", "", 1)
+            self.url = url.rstrip("/")
         return self
 
 

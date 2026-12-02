@@ -74,6 +74,8 @@ class BATAgentServer:
         await uvicorn.Server(config).serve()
 
     def run(self) -> None:
+        """Serve in a new event loop: only for graphs that opened nothing in
+        another loop (see `serve`)."""
         asyncio.run(self.serve())
 
 
@@ -115,13 +117,9 @@ class _ResumeContextBuilder(SimpleRequestContextBuilder):
 def _served_card(card: AgentCard, endpoint: EndpointConfig) -> AgentCard:
     if endpoint.url is None:
         raise ValueError("Set endpoint.url in config.yaml: the card needs it.")
-    url = endpoint.url
-    if not url.startswith(("http://", "https://")):
-        url = "http://" + url
-    url = url.rstrip("/")
     card.supported_interfaces.append(
         AgentInterface(
-            url=f"{url}:{endpoint.port}",
+            url=f"{endpoint.url}:{endpoint.port}",
             protocol_binding="JSONRPC",
             protocol_version="2.0",
         )

@@ -11,7 +11,7 @@ from .mcp_tools import init_mcp_clients, list_mcp_tools
 from .model import init_model
 from .persistence import init_checkpointer
 from .remote_agents import RemoteAgentClient, init_a2a_clients
-from .server import BATAgentServer, load_agent_card
+from .server import BATAgentServer, load_agent_card, ping_route
 from .state import BATAgentState
 from .telemetry import init_telemetry
 
@@ -31,4 +31,5 @@ __all__ = [
     "list_mcp_tools",
     "load_agent_card",
     "load_agent_config",
+    "ping_route",
 ]

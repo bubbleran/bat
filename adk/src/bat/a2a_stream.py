@@ -76,11 +76,15 @@ def _final_agent_response(
 ) -> RemoteAgentResponse:
     status = task.status
     parts = list(status.message.parts)
+    schema: object = None
     session.context_id = task.context_id
     session.task_id = None
     if status.state == _INPUT_REQUIRED:
         session.task_id = task.id
         state = _INPUT_REQUIRED
+        details = MessageToDict(status.message.metadata).get("interrupt")
+        if isinstance(details, dict):
+            schema = details.get("response_schema")
     elif status.state == _COMPLETED:
         answer: List[Part] = []
         for artifact in task.artifacts:
@@ -90,16 +94,8 @@ def _final_agent_response(
     else:
         state = _FAILED
     reply = _to_agent_response(state, parts, session)
-    if state == _INPUT_REQUIRED:
-        metadata = MessageToDict(status.message.metadata)
-        details = metadata.get("interrupt")
-        schema = (
-            details.get("response_schema")
-            if isinstance(details, dict)
-            else None
-        )
-        if isinstance(schema, dict):
-            reply.response_schema = schema
+    if isinstance(schema, dict):
+        reply.response_schema = schema
     return reply
 
 
