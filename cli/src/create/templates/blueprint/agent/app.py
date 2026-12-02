@@ -8,7 +8,6 @@ than in the dispatcher.
 import asyncio
 
 import bat
-from bat.server import ping_route
 
 from .src.graph import build_graph
 
@@ -27,7 +26,7 @@ async def main() -> None:
         card, config, bat.BATAgentExecutor(graph, card.name)
     )
     # docker-compose's healthcheck polls /ping.
-    server.app.add_route("/ping", ping_route, methods=["GET"])
+    server.app.add_route("/ping", bat.ping_route, methods=["GET"])
     await server.serve()
 
 
