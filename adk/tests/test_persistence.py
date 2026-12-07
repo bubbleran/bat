@@ -10,16 +10,12 @@ from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.types import Command, interrupt
 from psycopg_pool import AsyncConnectionPool
 
-from bat.config import PersistenceConfig
+from bat.config import PersistenceConfig, PostgresConfig, SqliteConfig
 from bat.persistence import _task_store, init_checkpointer
 
 
-def test_no_persistence_keeps_no_state():
-    assert asyncio.run(init_checkpointer(None)) is None
-
-
-def test_memory():
-    saver = asyncio.run(init_checkpointer(PersistenceConfig(type="memory")))
+def test_no_database_is_memory():
+    saver = asyncio.run(init_checkpointer(PersistenceConfig()))
 
     assert isinstance(saver, InMemorySaver)
 
@@ -36,7 +32,8 @@ def test_postgres_is_a_set_up_pool(monkeypatch):
     monkeypatch.setattr(AsyncConnectionPool, "open", open)
     monkeypatch.setattr(AsyncPostgresSaver, "setup", setup)
 
-    persistence = PersistenceConfig(type="postgres", url="postgresql://db")
+    postgres = PostgresConfig(url="postgresql://db")
+    persistence = PersistenceConfig(postgres=postgres)
     saver = asyncio.run(init_checkpointer(persistence))
 
     assert isinstance(saver, AsyncPostgresSaver)
@@ -45,7 +42,8 @@ def test_postgres_is_a_set_up_pool(monkeypatch):
 
 
 def test_postgres_tasks_share_the_checkpointer_driver():
-    persistence = PersistenceConfig(type="postgres", url="postgresql://db/a")
+    postgres = PostgresConfig(url="postgresql://db/a")
+    persistence = PersistenceConfig(postgres=postgres)
     store = _task_store(persistence)
 
     assert isinstance(store, DatabaseTaskStore)
@@ -63,7 +61,8 @@ def _confirm_graph(checkpointer):
 
 
 def test_sqlite_resumes_every_paused_conversation_after_a_restart(tmp_path):
-    persistence = PersistenceConfig(type="sqlite", url=str(tmp_path / "a.db"))
+    sqlite = SqliteConfig(file=str(tmp_path / "a.db"))
+    persistence = PersistenceConfig(sqlite=sqlite)
 
     async def send(thread, message):
         # A new checkpointer per message: the agent restarts in between.
@@ -92,7 +91,8 @@ def test_sqlite_resumes_every_paused_conversation_after_a_restart(tmp_path):
 
 
 def test_sqlite_tasks_are_kept_in_the_checkpoints_file(tmp_path):
-    persistence = PersistenceConfig(type="sqlite", url=str(tmp_path / "a.db"))
+    sqlite = SqliteConfig(file=str(tmp_path / "a.db"))
+    persistence = PersistenceConfig(sqlite=sqlite)
     paused = TaskStatus(state=TaskState.TASK_STATE_INPUT_REQUIRED)
     context = ServerCallContext()
 

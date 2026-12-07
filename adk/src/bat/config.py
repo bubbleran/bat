@@ -55,25 +55,38 @@ class ModelConfig(BaseModel):
     service_tier: Optional[str] = None
 
 
-class PersistenceConfig(BaseModel):
-    """Where conversations are kept between messages. `url` is the database
-    URL for postgres and the file path for sqlite; sqlite suits a single
-    replica, since replicas cannot share the file."""
+class PostgresConfig(BaseModel):
+    url: str
 
-    type: Literal["memory", "postgres", "sqlite"]
-    url: Optional[str] = None
+
+class SqliteConfig(BaseModel):
+    file: str
+
+
+class PersistenceConfig(BaseModel):
+    """Where conversations are kept between messages: in memory unless
+    `postgres` or `sqlite` is set. sqlite suits a single replica, since
+    replicas cannot share the file."""
+
+    # A typo, or the old `type`, must fail, not fall back to memory.
+    model_config = ConfigDict(extra="forbid")
+
+    postgres: Optional[PostgresConfig] = None
+    sqlite: Optional[SqliteConfig] = None
 
     @model_validator(mode="after")
-    def _database_needs_url_and_extra(self) -> Self:
-        database = self.type != "memory"
-        if database and not self.url:
-            raise ValueError(f"persistence.url is required for {self.type}.")
-        # Fail at startup, not on the first request, without the extra.
-        if database and find_spec(f"langgraph.checkpoint.{self.type}") is None:
-            raise ValueError(
-                f"persistence.type {self.type} needs its extra: "
-                f"pip install 'bat-adk[{self.type}]'."
-            )
+    def _one_database_with_its_extra(self) -> Self:
+        if len(self.model_fields_set) > 1:
+            raise ValueError("persistence: set postgres or sqlite, not both.")
+        # Fail at startup, not on the first request.
+        for name in self.model_fields_set:
+            if getattr(self, name) is None:
+                raise ValueError(f"persistence.{name} is empty.")
+            if find_spec(f"langgraph.checkpoint.{name}") is None:
+                raise ValueError(
+                    f"persistence.{name} needs its extra: "
+                    f"pip install 'bat-adk[{name}]'."
+                )
         return self
 
 
@@ -151,8 +164,7 @@ class BATAgentConfig(BaseModel):
     agent_card: Optional[str] = None
     endpoint: EndpointConfig = Field(default_factory=EndpointConfig)
     model: Optional[ModelConfig] = None
-    persistence: Optional[PersistenceConfig] = None
-    checkpoints: bool = False
+    persistence: PersistenceConfig = Field(default_factory=PersistenceConfig)
     telemetry: TelemetrySettings = Field(default_factory=TelemetrySettings)
     mcp_servers: List[MCPServerConfig] = Field(
         default_factory=list, alias="mcp-servers"
@@ -161,15 +173,15 @@ class BATAgentConfig(BaseModel):
         default_factory=list, alias="remote-agents"
     )
 
-    @model_validator(mode="after")
-    def _checkpoints_mean_memory(self) -> Self:
-        if self.checkpoints and self.persistence is None:
+    @model_validator(mode="before")
+    @classmethod
+    def _checkpoints_is_deprecated(cls, data: object) -> object:
+        if isinstance(data, dict) and "checkpoints" in data:
             logger.warning(
-                "`checkpoints: true` is deprecated: use "
-                "`persistence: {type: memory}`."
+                "`checkpoints` is deprecated and ignored: using "
+                "`persistence`, memory by default."
             )
-            self.persistence = PersistenceConfig(type="memory")
-        return self
+        return data
 
 
 def load_agent_config(path: Optional[str] = None) -> BATAgentConfig:

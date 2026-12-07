@@ -57,9 +57,10 @@ def test_model_provider_env_keeps_the_colon_in_model(tmp_path, monkeypatch):
 
 def test_vars_are_expanded(tmp_path, monkeypatch):
     monkeypatch.setenv("DB", "postgresql://db/agent")
-    path = _write(tmp_path, "persistence:\n  type: postgres\n  url: ${DB}\n")
+    text = "persistence:\n  postgres:\n    url: ${DB}\n"
+    persistence = load_agent_config(_write(tmp_path, text)).persistence
 
-    assert load_agent_config(path).persistence.url == "postgresql://db/agent"
+    assert persistence.postgres.url == "postgresql://db/agent"
 
 
 def test_missing_file_gives_an_empty_config(tmp_path):
@@ -69,27 +70,39 @@ def test_missing_file_gives_an_empty_config(tmp_path):
     assert config.endpoint.port == 9900
 
 
-def test_checkpoints_true_means_memory(tmp_path):
-    config = load_agent_config(_write(tmp_path, "checkpoints: true\n"))
+def test_checkpoints_false_still_means_memory(tmp_path):
+    config = load_agent_config(_write(tmp_path, "checkpoints: false\n"))
 
-    assert config.persistence.type == "memory"
+    assert (config.persistence.postgres, config.persistence.sqlite) == (
+        None,
+        None,
+    )
 
 
-def test_postgres_needs_a_url(tmp_path):
-    with pytest.raises(ValidationError, match="persistence.url"):
-        load_agent_config(_write(tmp_path, "persistence:\n  type: postgres\n"))
+@pytest.mark.parametrize(
+    "text",
+    [
+        "  type: memory\n",
+        "  postgres:\n",
+        "  postgres: {}\n",
+        "  postgres: {url: postgresql://db}\n  sqlite: {file: a.db}\n",
+    ],
+)
+def test_a_wrong_persistence_stops_the_load(tmp_path, text):
+    with pytest.raises(ValidationError, match="persistence"):
+        load_agent_config(_write(tmp_path, "persistence:\n" + text))
 
 
 def test_persistence_wins_over_checkpoints(tmp_path):
-    text = "checkpoints: true\npersistence:\n  type: sqlite\n  url: /d/a.db\n"
+    text = "checkpoints: true\npersistence:\n  sqlite:\n    file: /d/a.db\n"
     persistence = load_agent_config(_write(tmp_path, text)).persistence
 
-    assert (persistence.type, persistence.url) == ("sqlite", "/d/a.db")
+    assert persistence.sqlite.file == "/d/a.db"
 
 
 def test_a_database_without_its_extra_stops_the_load(tmp_path, monkeypatch):
     monkeypatch.setattr("bat.config.find_spec", lambda name: None)
-    text = "persistence:\n  type: sqlite\n  url: a.db\n"
+    text = "persistence:\n  sqlite:\n    file: a.db\n"
     hint = r"pip install 'bat-adk\[sqlite\]'"
 
     with pytest.raises(ValidationError, match=hint):
