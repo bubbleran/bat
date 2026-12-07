@@ -108,7 +108,7 @@ def test_create_new_agent_custom_name(tmp_path, monkeypatch) -> None:
     assert "name: gpt-6-luna" in config_content
     assert "provider: openai" in config_content
     assert "telemetry:" in config_content
-    assert "type: memory" in config_content
+    assert "# persistence:" in config_content
     assert "checkpoints" not in config_content
 
     env_content = (root / ".env").read_text(encoding="utf-8")
