@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 
 from langchain_core.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
@@ -25,7 +25,11 @@ async def init_mcp_clients(
         }
     )
     for server in servers:
-        await _check_connection_required(client, server.name)
+        error = await _connection_error(client, server.name)
+        if error is not None:
+            raise ConnectionError(
+                f"MCP server '{server.name}' does not answer: {error}"
+            ) from error
     return client
 
 
@@ -45,17 +49,17 @@ async def list_mcp_tools(
     return tools
 
 
-async def _check_connection_required(
+async def _connection_error(
     client: MultiServerMCPClient,
     name: str,
-) -> None:
+) -> Optional[Exception]:
+    error = None
     try:
         async with client.session(name):
             pass
     except Exception as e:
-        raise ConnectionError(
-            f"MCP server '{name}' does not answer: {e}"
-        ) from e
+        error = e
+    return error
 
 
 async def _server_tools(
