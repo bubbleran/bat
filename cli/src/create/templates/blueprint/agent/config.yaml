@@ -14,9 +14,9 @@ model:
   # reasoning_effort: low              # optional; supported by gpt-5 and later
   # service_tier: flex                 # optional; values depend on the provider
 
-persistence:                           # where conversations are kept between messages
-  type: memory                         # memory | sqlite | postgres; the last two need
-                                       # their bat-adk extra and a url
+# persistence:                         # where conversations are kept; in memory when unset
+#   sqlite:                            # or postgres: {url: postgresql://...}; either
+#     file: /app/data/agent.db         # needs its bat-adk extra
 
 telemetry:
   # service_name: __AGENT_NAME__       # optional (defaults to the agent name)
