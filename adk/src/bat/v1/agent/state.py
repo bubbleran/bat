@@ -7,7 +7,7 @@ from a2a.types import StreamResponse, TaskState
 from pydantic import BaseModel
 from typing_extensions import deprecated
 
-from ..logging import create_logger
+from ...logging import create_logger
 
 logger = create_logger(__name__, "debug")
 
@@ -200,7 +200,7 @@ class AgentState(BaseModel, ABC):
     Example
     -------
     ```python
-    from bat.agent import AgentState, AgentTaskResult, AgentTaskStatus
+    from bat.v1.agent import AgentState, AgentTaskResult, AgentTaskStatus
     from typing import List, Optional, Self
     from typing_extensions import override
 

@@ -16,14 +16,14 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 from typing_extensions import deprecated
 
-from ..chat_model_client import ChatModelClientConfig
-from ..logging import create_logger
-from ..telemetry import (
+from ...logging import create_logger
+from ...telemetry import (
     TelemetryConfig,
     TelemetryPrivacyLevel,
     resolve_privacy,
     setup_telemetry,
 )
+from ..chat_model_client import ChatModelClientConfig
 from ._executor import MinimalAgentExecutor
 from .config import AgentConfig, TelemetrySettings
 from .graph import AgentGraph
@@ -66,7 +66,7 @@ class AgentApplication:
     Example
     -------
     ```python
-        from bat.agent import AgentApplication
+        from bat.v1.agent import AgentApplication
 
         agent = AgentApplication(
             AgentGraphType=MyAgentGraph,

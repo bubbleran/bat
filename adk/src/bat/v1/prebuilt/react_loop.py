@@ -12,10 +12,10 @@ from langgraph.prebuilt import ToolNode
 from pydantic import ValidationError
 from typing_extensions import AsyncIterable, deprecated, override
 
+from ...logging import create_logger
 from ..agent.config import AgentConfig
 from ..agent.state import AgentState
 from ..chat_model_client import ChatModelClient
-from ..logging import create_logger
 from .prebuilt_workflow import PrebuiltWorkflow
 
 logger = create_logger(__name__, level="debug")
@@ -75,9 +75,9 @@ class ReActLoop(PrebuiltWorkflow):
     ```python
     from typing import List, Optional
 
-    from bat.agent import AgentConfig, AgentGraph, AgentState
-    from bat.chat_model_client import ChatModelClient
-    from bat.prebuilt import ReActLoop
+    from bat.v1.agent import AgentConfig, AgentGraph, AgentState
+    from bat.v1.chat_model_client import ChatModelClient
+    from bat.v1.prebuilt import ReActLoop
     from langchain.tools import tool
     from langchain_core.messages import BaseMessage
 

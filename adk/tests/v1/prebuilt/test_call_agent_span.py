@@ -32,8 +32,8 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (  # noqa: E4
 )
 from opentelemetry.trace import StatusCode  # noqa: E402
 
-from bat.prebuilt import call_agent_node  # noqa: E402
-from bat.prebuilt.call_agent_node import CallAgentNode  # noqa: E402
+from bat.v1.prebuilt import call_agent_node  # noqa: E402
+from bat.v1.prebuilt.call_agent_node import CallAgentNode  # noqa: E402
 
 
 @pytest.fixture

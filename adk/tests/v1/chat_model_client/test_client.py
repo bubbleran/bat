@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from bat.chat_model_client import ChatModelClient, ChatModelClientConfig
+from bat.v1.chat_model_client import ChatModelClient, ChatModelClientConfig
 
 # ------------------ ChatModelClient Tests ------------------
 
@@ -39,7 +39,7 @@ def mock_chat_model(monkeypatch):
 
     mock_model.batch = MagicMock(side_effect=batch_side_effect)
     monkeypatch.setattr(
-        "bat.chat_model_client.client.init_chat_model",
+        "bat.v1.chat_model_client.client.init_chat_model",
         lambda **kwargs: mock_model,
     )
     return mock_model
@@ -244,7 +244,7 @@ def captured_init_kwargs(monkeypatch):
         return MagicMock()
 
     monkeypatch.setattr(
-        "bat.chat_model_client.client.init_chat_model",
+        "bat.v1.chat_model_client.client.init_chat_model",
         fake_init_chat_model,
     )
     return captured

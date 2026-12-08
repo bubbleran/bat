@@ -12,7 +12,7 @@ from langgraph.types import Command
 from pydantic import ValidationError
 from typing_extensions import deprecated
 
-from ..logging import create_logger
+from ...logging import create_logger
 from .config import AgentConfig
 from .state import AgentState, AgentTaskResult, AgentTaskStatus
 
@@ -34,7 +34,7 @@ class AgentGraph(ABC):
     Example
     -------
     ```python
-    from bat.agent import AgentConfig, AgentGraph, AgentState
+    from bat.v1.agent import AgentConfig, AgentGraph, AgentState
     from langgraph.graph import END, START
 
     class MyAgentState(AgentState):

@@ -6,8 +6,8 @@ import pytest
 from langchain_core.messages import AIMessage
 from typing_extensions import Self, override
 
-from bat.agent import AgentState, AgentTaskResult, AgentTaskStatus
-from bat.prebuilt import ReActLoop
+from bat.v1.agent import AgentState, AgentTaskResult, AgentTaskStatus
+from bat.v1.prebuilt import ReActLoop
 
 
 class _State(AgentState):

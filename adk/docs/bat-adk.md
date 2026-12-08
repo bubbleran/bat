@@ -1,5 +1,9 @@
 # High Level documentation of BAT-ADK
 
+> Deprecated: this API now lives in `bat.v1` (for example
+> `from bat.v1.agent import AgentApplication`) and will be removed in the next
+> release. New agents use the toolkit in the [README](../README.md).
+
 ## Introduction
 
 **BAT-ADK (BubbleRAN Agent Development Kit)** is a Python SDK built on top of [LangGraph](https://www.langchain.com/langgraph) that helps you build intelligent AI agents with minimal effort. It natively supports two standard protocols:

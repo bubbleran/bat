@@ -10,10 +10,11 @@ It is a toolkit: an agent's `main` loads its config and card,
 opens what it needs with small `bat.*` functions, compiles its own LangGraph
 graph and serves it over A2A.
 
-The previous API (`bat.agent`, `bat.prebuilt`, `bat.chat_model_client`,
-`bat.interop`) still works unchanged and is documented in
-[docs/bat-adk.md](docs/bat-adk.md). It is deprecated: its classes warn with a
-`FutureWarning`, and it will be removed in the next release. When migrating,
+The previous API lives in `bat.v1` (`bat.v1.agent`, `bat.v1.prebuilt`,
+`bat.v1.chat_model_client`, `bat.v1.interop`), unchanged except for its import
+paths, and is documented in [docs/bat-adk.md](docs/bat-adk.md). It is
+deprecated: its classes warn with a `FutureWarning`, and it will be removed in
+the next release. When migrating,
 look MCP servers and remote agents up by their `name` in config.yaml: the
 previous API also accepted the name the server or the agent's card reports.
 
@@ -262,7 +263,7 @@ src/bat/
 ├── persistence.py     # init_checkpointer
 ├── telemetry/         # from the previous API plus init_telemetry; used by both
 ├── logging/           # from the previous API, unchanged; used by both
-└── agent/, prebuilt/, chat_model_client/, interop/   # the previous API
+└── v1/                # the previous API: agent/, prebuilt/, chat_model_client/, interop/
 ```
 
 ## Develop

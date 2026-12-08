@@ -5,7 +5,7 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from typing_extensions import deprecated
 
-from bat.agent import AgentApplication, AgentState
+from ..agent import AgentApplication, AgentState
 
 
 @deprecated(

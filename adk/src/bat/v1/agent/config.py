@@ -15,8 +15,8 @@ from langchain_mcp_adapters.sessions import (
 from pydantic import BaseModel, Field, field_validator, model_validator
 from typing_extensions import Self, deprecated
 
-from ..logging import create_logger
-from ..telemetry.privacy import TelemetryPrivacy, parse_privacy
+from ...logging import create_logger
+from ...telemetry.privacy import TelemetryPrivacy, parse_privacy
 
 logger = create_logger(__name__, "debug")
 
@@ -135,7 +135,7 @@ class ModelConfig(BaseModel):
     Only ``provider``, ``name`` and ``base_url`` may be overridden by an
     environment variable: ``MODEL`` / ``MODEL_PROVIDER`` / ``BASE_URL`` take
     precedence when set (see
-    :meth:`bat.chat_model_client.ChatModelClientConfig.load`).
+    :meth:`bat.v1.chat_model_client.ChatModelClientConfig.load`).
 
     Attributes:
         provider (Optional[str]): Model provider, e.g. ``openai``.
