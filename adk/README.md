@@ -84,7 +84,12 @@ persistence:
 persistence:
   postgres:
     url: postgresql://user:password@host:5432/db
+    schema_name: netops.cannes      # optional
 ```
+
+`schema_name` lets several agents share one Postgres database: each keeps its
+checkpoints and A2A tasks in its own schema, created if missing, and an agent
+redeployed with the same `schema_name` finds its conversations again.
 
 | | Extra | Survives a restart | Replicas |
 |---|---|---|---|

@@ -63,6 +63,16 @@ def test_vars_are_expanded(tmp_path, monkeypatch):
     assert persistence.postgres.url == "postgresql://db/agent"
 
 
+def test_postgres_schema_name_is_read(tmp_path):
+    text = (
+        "persistence:\n  postgres:\n    url: postgresql://pg:5432\n"
+        "    schema_name: netops.cannes\n"
+    )
+    postgres = load_agent_config(_write(tmp_path, text)).persistence.postgres
+
+    assert postgres.schema_name == "netops.cannes"
+
+
 def test_missing_file_gives_an_empty_config(tmp_path):
     config = load_agent_config(str(tmp_path / "nope.yaml"))
 
@@ -86,6 +96,7 @@ def test_checkpoints_false_still_means_memory(tmp_path):
         "  postgres:\n",
         "  postgres: {}\n",
         "  postgres: {url: postgresql://db}\n  sqlite: {file: a.db}\n",
+        "  postgres: {url: postgresql://db, schema_name: " + "a" * 64 + "}\n",
     ],
 )
 def test_a_wrong_persistence_stops_the_load(tmp_path, text):

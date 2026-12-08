@@ -57,6 +57,7 @@ class ModelConfig(BaseModel):
 
 class PostgresConfig(BaseModel):
     url: str
+    schema_name: Optional[str] = Field(None, max_length=63)
 
 
 class SqliteConfig(BaseModel):
