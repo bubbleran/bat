@@ -97,6 +97,7 @@ def test_add_agent_warns_when_the_blueprint_pins_an_older_adk(
     assert "bat-adk>=2026.10.9a0" in result.output
     assert f">={BAT_ADK_VERSION}" in result.output
     assert "uv lock --upgrade-package bat-adk" in result.output
+    assert "import from bat.v1" in result.output
 
 
 def test_add_agent_does_not_warn_on_a_current_blueprint(
