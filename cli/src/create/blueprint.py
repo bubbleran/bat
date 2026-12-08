@@ -91,7 +91,9 @@ def older_adk_warning(blueprint_root: Path) -> str | None:
                 f"{blueprint_root.name}/pyproject.toml asks for "
                 f"bat-adk{requirement.specifier}, but new agents need "
                 f">={BAT_ADK_VERSION}: raise it there and run `uv lock "
-                "--upgrade-package bat-adk`, or this agent will not start."
+                "--upgrade-package bat-adk`, or this agent will not start. "
+                "Agents on the previous API then import from bat.v1 "
+                "(bat.v1.agent, bat.v1.prebuilt, ...)."
             )
     return warning
 
