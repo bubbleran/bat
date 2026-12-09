@@ -127,4 +127,5 @@ def _served_card(card: AgentCard, endpoint: EndpointConfig) -> AgentCard:
     return card
 
 async def ping_route(_: Request) -> JSONResponse:
+    """Liveness route: answers `"pong"`."""
     return JSONResponse("pong")

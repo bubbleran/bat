@@ -2,12 +2,7 @@ loaders:
   - type: python
     search_path: ["./src"]
     packages:
-      - bat.v1.agent
-      - bat.v1.chat_model_client
-      - bat.v1.interop
-      - bat.logging
-      - bat.v1.prebuilt
-      - bat.telemetry
+      - bat
 
 processors:
   - type: filter
@@ -26,6 +21,17 @@ renderer:
 
     - title: BAT-ADK
       children:
+        - title: Toolkit
+          contents:
+            - bat.config.*
+            - bat.server.*
+            - bat.executor.*
+            - bat.state.*
+            - bat.model.*
+            - bat.mcp_tools.*
+            - bat.remote_agents.*
+            - bat.a2a_stream.*
+            - bat.persistence.*
         - title: Agent
           contents:
             - bat.v1.agent.config.*
