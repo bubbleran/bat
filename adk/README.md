@@ -7,10 +7,10 @@ The **BAT-ADK** is a Python-based Software Development Kit designed to simplify 
 This repository includes the ADK framework ([BubbleRAN Software License](https://bubbleran.com/resources/files/BubbleRAN_Licence-Agreement-1.3.pdf)).
 
 ## Key Features
-- 🛠️ Easy-to-use Python SDK for developing AI Agents
-- 🔗 Integrates the [LangGraph](https://pypi.org/project/langgraph/) library with the [A2A SDK](https://pypi.org/project/a2a-sdk/) and [MCP SDK]() for building AI Agents beyond POCs (ready for production)
+- 🛠️ Small `bat.*` building blocks (config, model, MCP tools, remote agents, persistence, telemetry), each returning a native LangChain/LangGraph object
+- 🔗 Serves your own [LangGraph](https://pypi.org/project/langgraph/) graph over [A2A](https://pypi.org/project/a2a-sdk/), with tools from [MCP](https://pypi.org/project/mcp/) servers
+- 💾 Conversations kept in memory, SQLite or Postgres
 - ☁️ Ready for Cloud-Native deployment with BubbleRAN [MX-AI](https://bubbleran.com/products/mx-ai/)
-- 🧩 Prebuilt Agentic Workflow (e.g. ReAct, A2A Communication)
 
 ## Getting Started
 
@@ -29,6 +29,36 @@ uv add bat-adk
 ```bash
 pip install bat-adk
 ```
+
+Optional extras: `openai`, `anthropic`, `ollama`, `nvidia` or `deepseek` for the model, `postgres` or `sqlite` for persistence, `telemetry`, or `all`.
+
+## A Minimal Agent
+
+```python
+import asyncio
+import bat
+from graph import build_graph          # yours: returns a compiled graph
+
+
+async def main():
+    config = bat.load_agent_config()
+    card = bat.load_agent_card(config.agent_card)
+    bat.init_telemetry(config, service_name=card.name)
+    checkpointer = await bat.init_checkpointer(config.persistence)
+    graph = await build_graph(config, checkpointer)
+    executor = bat.BATAgentExecutor(graph, card.name)
+    server = bat.BATAgentServer(card, config, executor)
+    server.app.add_route("/ping", bat.ping_route, methods=["GET"])
+    await server.serve()
+
+
+asyncio.run(main())
+```
+
+## Previous API
+
+The previous API lives in `bat.v1` (`bat.v1.agent`, `bat.v1.prebuilt`, `bat.v1.chat_model_client`, `bat.v1.interop`): an agent written for 2026.10 only changes its imports, e.g. `from bat.v1.agent import AgentApplication`.
+It is deprecated and will be removed in the next release; see [docs/bat-adk.md](docs/bat-adk.md).
 
 ## Documentation
 
