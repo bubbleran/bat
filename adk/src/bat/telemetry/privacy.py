@@ -6,7 +6,7 @@ independent switches that can be combined into states nobody designed.
 
 Being ordered is also what makes the privacy floor simple: an agent sets a
 minimum level in its own source and the effective level is ``max(floor,
-configured)`` -- see :func:`resolve_privacy`. With booleans this was an OR
+configured)`` -- see :func:`_resolve_privacy`. With booleans this was an OR
 per flag; with a ladder it is one comparison that cannot express a
 contradiction.
 
@@ -76,7 +76,7 @@ class TelemetryPrivacy(IntEnum):
         return self >= TelemetryPrivacy.FULL
 
 
-def parse_privacy(value: object) -> TelemetryPrivacy:
+def _parse_privacy(value: object) -> TelemetryPrivacy:
     """Coerce a ``config.yaml`` value into a :class:`TelemetryPrivacy`.
 
     Accepts the level name (case-insensitive) or its ordinal; ``None`` means
@@ -105,7 +105,7 @@ def parse_privacy(value: object) -> TelemetryPrivacy:
     )
 
 
-def resolve_privacy(
+def _resolve_privacy(
     configured: object,
     floor: object = TelemetryPrivacy.NONE,
 ) -> TelemetryPrivacy:
@@ -123,7 +123,7 @@ def resolve_privacy(
         ValueError: If ``configured`` is not a known level.
     """
     try:
-        floor_level = parse_privacy(floor)
+        floor_level = _parse_privacy(floor)
     except ValueError:
         logger.warning(
             "Telemetry: unknown privacy floor %r; falling back to none. The "
@@ -131,4 +131,4 @@ def resolve_privacy(
             floor,
         )
         floor_level = TelemetryPrivacy.NONE
-    return max(floor_level, parse_privacy(configured))
+    return max(floor_level, _parse_privacy(configured))

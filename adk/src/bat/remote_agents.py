@@ -18,7 +18,8 @@ from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.config import get_config, get_stream_writer
 from langgraph.func import task
 from langgraph.types import interrupt
-from opentelemetry.trace import Span
+from opentelemetry import trace
+from opentelemetry.trace import Span, SpanKind, Status, StatusCode
 from pydantic import JsonValue
 
 from .a2a_stream import (
@@ -32,11 +33,11 @@ from .a2a_stream import (
 )
 from .config import RemoteAgentConfig
 from .logging import create_logger
-from .telemetry import SpanKind, get_tracer, inject_context, mark_span_error
 from .telemetry import attributes as attrs
+from .telemetry.setup import _inject_context
 
 logger = create_logger(__name__, "debug")
-tracer = get_tracer(__name__)
+tracer = trace.get_tracer(__name__)
 
 
 class RemoteAgentClient:
@@ -102,12 +103,12 @@ class RemoteAgentClient:
             role=Role.ROLE_USER,
         )
         with tracer.start_as_current_span(
-            f"{attrs.OP_INVOKE_AGENT} {self.name}",
+            f"{attrs._OP_INVOKE_AGENT} {self.name}",
             kind=SpanKind.CLIENT,
             attributes={
-                attrs.GEN_AI_OPERATION_NAME: attrs.OP_INVOKE_AGENT,
-                attrs.GEN_AI_AGENT_NAME: self.name,
-                attrs.INPUT_VALUE: str(message),
+                attrs._GEN_AI_OPERATION_NAME: attrs._OP_INVOKE_AGENT,
+                attrs._GEN_AI_AGENT_NAME: self.name,
+                attrs._INPUT_VALUE: str(message),
             },
         ) as span:
             _inject_trace(request, span)
@@ -240,15 +241,16 @@ def _write_progress(parts: List[Part]) -> None:
 def _inject_trace(message: Message, span: Span) -> None:
     """Pass the trace to the remote through the message metadata."""
     carrier: Dict[str, str] = {}
-    inject_context(carrier, span=span)
+    _inject_context(carrier, span=span)
     message.metadata.update(carrier)
 
 
 def _record_trace(span: Span, reply: RemoteAgentResponse) -> None:
-    span.set_attribute(attrs.OUTPUT_VALUE, reply.text)
-    span.set_attribute(attrs.BAT_A2A_TASK_STATE, TaskState.Name(reply.status))
+    span.set_attribute(attrs._OUTPUT_VALUE, reply.text)
+    span.set_attribute(attrs._BAT_A2A_TASK_STATE, TaskState.Name(reply.status))
     if reply.status == _FAILED:
-        mark_span_error(span, reply.text)
+        # Trace readers (the eval, Phoenix) key off the status, not an event.
+        span.set_status(Status(StatusCode.ERROR, reply.text))
 
 
 def _card_description(card: AgentCard) -> str:

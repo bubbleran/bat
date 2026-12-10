@@ -2,70 +2,22 @@ import atexit
 import contextlib
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
+from opentelemetry import propagate, trace
+
 from ..logging import create_logger
-from .attributes import OPENINFERENCE_PROJECT_NAME
-from .config import TelemetryConfig
-from .privacy import TelemetryPrivacyLevel, resolve_privacy
+from .attributes import _OPENINFERENCE_PROJECT_NAME
+from .config import _TelemetryConfig
+from .privacy import TelemetryPrivacyLevel, _resolve_privacy
 
 if TYPE_CHECKING:
     from ..config import BATAgentConfig
 
 logger = create_logger(__name__, "debug")
 
-try:
-    from opentelemetry import propagate, trace
-    from opentelemetry.trace import SpanKind, Status, StatusCode
-except ImportError:  # pragma: no cover - exercised only without the extra
-    propagate = None  # type: ignore[assignment]
-    trace = None  # type: ignore[assignment]
-    Status = StatusCode = None  # type: ignore[assignment,misc]
-
-    class SpanKind:  # type: ignore[no-redef]
-        """Minimal stand-in so callers can reference SpanKind anywhere."""
-
-        INTERNAL = 0
-        SERVER = 1
-        CLIENT = 2
-        PRODUCER = 3
-        CONSUMER = 4
-
-
 _provider = None
 
 
-# --- No-op fallbacks (used when OTel is not installed) ---------------------
-class _NoopSpan:
-    def set_attribute(self, *args: Any, **kwargs: Any) -> None:
-        pass
-
-    def set_status(self, *args: Any, **kwargs: Any) -> None:
-        pass
-
-    def record_exception(self, *args: Any, **kwargs: Any) -> None:
-        pass
-
-    def add_event(self, *args: Any, **kwargs: Any) -> None:
-        pass
-
-    def end(self, *args: Any, **kwargs: Any) -> None:
-        pass
-
-    def __enter__(self) -> "_NoopSpan":
-        return self
-
-    def __exit__(self, *args: Any) -> bool:
-        return False
-
-
-class _NoopTracer:
-    def start_as_current_span(self, *args: Any, **kwargs: Any) -> _NoopSpan:
-        return _NoopSpan()
-
-    def start_span(self, *args: Any, **kwargs: Any) -> _NoopSpan:
-        return _NoopSpan()
-
-
-def setup_telemetry(config: Optional[TelemetryConfig] = None) -> bool:
+def _setup_telemetry(config: Optional[_TelemetryConfig] = None) -> bool:
     """Install the global tracer provider, exporters and LangChain
     instrumentation. Idempotent.
 
@@ -86,8 +38,6 @@ def setup_telemetry(config: Optional[TelemetryConfig] = None) -> bool:
         return False
 
     try:
-        if trace is None:
-            raise ImportError
         from openinference.instrumentation import TraceConfig
         from openinference.instrumentation.langchain import (
             LangChainInstrumentor,
@@ -103,8 +53,8 @@ def setup_telemetry(config: Optional[TelemetryConfig] = None) -> bool:
             SimpleSpanProcessor,
         )
 
-        from .file_exporter import JsonFileSpanExporter
-        from .redaction import RedactingSpanExporter
+        from .file_exporter import _JsonFileSpanExporter
+        from .redaction import _RedactingSpanExporter
     except ImportError:
         logger.error(
             "Telemetry is enabled in config.yaml but no telemetry is "
@@ -115,12 +65,12 @@ def setup_telemetry(config: Optional[TelemetryConfig] = None) -> bool:
 
     resource_attributes = {"service.name": config.service_name}
     if config.project_name:
-        resource_attributes[OPENINFERENCE_PROJECT_NAME] = config.project_name
+        resource_attributes[_OPENINFERENCE_PROJECT_NAME] = config.project_name
     provider = TracerProvider(resource=Resource.create(resource_attributes))
 
     def _add(processor, exporter):
         if config.privacy.hides_content:
-            exporter = RedactingSpanExporter(exporter, privacy=config.privacy)
+            exporter = _RedactingSpanExporter(exporter, privacy=config.privacy)
         provider.add_span_processor(processor(exporter))
 
     for spec in config.exporters:
@@ -129,7 +79,7 @@ def setup_telemetry(config: Optional[TelemetryConfig] = None) -> bool:
             logger.info("Telemetry: console exporter active.")
         elif spec.kind == "file":
             try:
-                _add(SimpleSpanProcessor, JsonFileSpanExporter(spec.file_path))
+                _add(SimpleSpanProcessor, _JsonFileSpanExporter(spec.file_path))
             except OSError as e:
                 logger.error(
                     "Telemetry: cannot open file exporter at %s (%s); "
@@ -166,13 +116,13 @@ def setup_telemetry(config: Optional[TelemetryConfig] = None) -> bool:
     logger.debug("OpenInference LangChain instrumentation active.")
 
     _provider = provider
-    atexit.register(shutdown_telemetry)
+    atexit.register(_shutdown_telemetry)
     return True
 
 
-def shutdown_telemetry() -> None:
+def _shutdown_telemetry() -> None:
     """Flush buffered spans and close the exporters. Idempotent; registered
-    with ``atexit`` by :func:`setup_telemetry`."""
+    with ``atexit`` by :func:`_setup_telemetry`."""
     global _provider
     if _provider is None:
         return
@@ -181,30 +131,7 @@ def shutdown_telemetry() -> None:
     _provider = None
 
 
-def mark_span_error(span: Any, description: str) -> None:
-    """Set ``span``'s status to ERROR, saying why.
-
-    Trace readers (the eval engine, Phoenix) key off the status, not the
-    recorded exception. A no-op without the telemetry extra.
-    """
-    if Status is None:
-        return
-    span.set_status(Status(StatusCode.ERROR, description))
-
-
-def get_tracer(name: str) -> Any:
-    """Return a tracer for ``name``; a no-op one without the telemetry extra.
-
-    OTel's tracer is a proxy that starts recording once
-    :func:`setup_telemetry` installs the provider, so a module-level
-    ``tracer = get_tracer(__name__)`` captured at import time still works.
-    """
-    if trace is None:
-        return _NoopTracer()
-    return trace.get_tracer(name)
-
-
-def inject_context(
+def _inject_context(
     carrier: Dict[str, str],
     span: Optional[Any] = None,
 ) -> Dict[str, str]:
@@ -220,16 +147,11 @@ def inject_context(
     return carrier
 
 
-def extract_context(carrier: Dict[str, str]) -> Optional[Any]:
+def _extract_context(carrier: Dict[str, str]) -> Optional[Any]:
     """Extract a trace context from ``carrier``; ``None`` when unavailable."""
     if _provider is None or not carrier:
         return None
     return propagate.extract(carrier)
-
-
-def is_enabled() -> bool:
-    """Whether telemetry has been successfully initialized."""
-    return _provider is not None
 
 
 def init_telemetry(
@@ -240,7 +162,7 @@ def init_telemetry(
     """Set up OpenTelemetry from config.yaml's `telemetry` section. The
     agent's `privacy_floor` can only raise the level config.yaml asks for."""
     settings = config.telemetry
-    privacy = resolve_privacy(settings.privacy, privacy_floor)
+    privacy = _resolve_privacy(settings.privacy, privacy_floor)
     if privacy > settings.privacy:
         logger.info(
             "Telemetry: privacy level raised to %s by the agent's floor "
@@ -248,8 +170,8 @@ def init_telemetry(
             privacy.name.lower(),
             settings.privacy.name.lower(),
         )
-    return setup_telemetry(
-        TelemetryConfig.from_settings(
+    return _setup_telemetry(
+        _TelemetryConfig.from_settings(
             enabled=bool(settings.output),
             service_name=settings.service_name,
             project_name=settings.project_name,

@@ -13,7 +13,7 @@ import pytest
 pytest.importorskip("opentelemetry.sdk.trace")
 
 from bat.telemetry.file_exporter import (  # noqa: E402
-    JsonFileSpanExporter,
+    _JsonFileSpanExporter,
     _span_to_dict,
 )
 
@@ -77,7 +77,7 @@ def test_span_to_dict_handles_missing_parent():
 
 def test_exporter_writes_one_json_object_per_line(tmp_path):
     path = tmp_path / "spans.jsonl"
-    exporter = JsonFileSpanExporter(str(path))
+    exporter = _JsonFileSpanExporter(str(path))
     try:
         exporter.export([_fake_span(span_id=0x1), _fake_span(span_id=0x2)])
         exporter.export([_fake_span(span_id=0x3)])
@@ -96,7 +96,7 @@ def test_exporter_returns_success():
     from opentelemetry.sdk.trace.export import SpanExportResult
 
     with tempfile.TemporaryDirectory() as d:
-        exporter = JsonFileSpanExporter(f"{d}/spans.jsonl")
+        exporter = _JsonFileSpanExporter(f"{d}/spans.jsonl")
         try:
             result = exporter.export([_fake_span()])
             assert result is SpanExportResult.SUCCESS

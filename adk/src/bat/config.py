@@ -14,7 +14,7 @@ from pydantic import (
 )
 
 from .logging import create_logger
-from .telemetry import TelemetryPrivacy, parse_privacy
+from .telemetry.privacy import TelemetryPrivacy, _parse_privacy
 
 logger = create_logger(__name__, "debug")
 
@@ -130,7 +130,7 @@ class TelemetrySettings(BaseModel):
     @classmethod
     def _parse_privacy(cls, value: object) -> TelemetryPrivacy:
         # A typo must fail, not fall back to `none` and export in the clear.
-        return parse_privacy(value)
+        return _parse_privacy(value)
 
 
 class MCPServerConfig(BaseModel):

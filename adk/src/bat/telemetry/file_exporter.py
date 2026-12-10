@@ -34,7 +34,7 @@ def _span_to_dict(span: ReadableSpan) -> Dict[str, Any]:
     }
 
 
-class JsonFileSpanExporter(SpanExporter):
+class _JsonFileSpanExporter(SpanExporter):
     """Append finished spans to a file, one JSON object per line."""
 
     def __init__(self, path: str) -> None:

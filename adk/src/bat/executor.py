@@ -26,16 +26,17 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, Interrupt, ValuesStreamPart
-from opentelemetry.trace import Span
+from opentelemetry import trace
+from opentelemetry.trace import Span, SpanKind
 from pydantic import JsonValue
 
 from .a2a_stream import _parse_resume, _serialize_text_and_data, _to_part
 from .logging import create_logger
-from .telemetry import SpanKind, extract_context, get_tracer
 from .telemetry import attributes as attrs
+from .telemetry.setup import _extract_context
 
 logger = create_logger(__name__, "debug")
-tracer = get_tracer(__name__)
+tracer = trace.get_tracer(__name__)
 
 
 def _agent_span(
@@ -47,15 +48,15 @@ def _agent_span(
     metadata = MessageToDict(message.metadata)
     carrier = {k: v for k, v in metadata.items() if isinstance(v, str)}
     return tracer.start_as_current_span(
-        f"{attrs.OP_INVOKE_AGENT} {agent_name}",
-        context=extract_context(carrier),
+        f"{attrs._OP_INVOKE_AGENT} {agent_name}",
+        context=_extract_context(carrier),
         kind=SpanKind.INTERNAL,
         attributes={
-            attrs.GEN_AI_OPERATION_NAME: attrs.OP_INVOKE_AGENT,
-            attrs.GEN_AI_AGENT_NAME: agent_name,
-            attrs.GEN_AI_CONVERSATION_ID: task.context_id,
-            attrs.SESSION_ID: task.context_id,
-            attrs.BAT_TASK_ID: task.id,
+            attrs._GEN_AI_OPERATION_NAME: attrs._OP_INVOKE_AGENT,
+            attrs._GEN_AI_AGENT_NAME: agent_name,
+            attrs._GEN_AI_CONVERSATION_ID: task.context_id,
+            attrs._SESSION_ID: task.context_id,
+            attrs._BAT_TASK_ID: task.id,
         },
     )
 
