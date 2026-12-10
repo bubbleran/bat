@@ -67,7 +67,10 @@ def test_no_project_name_omits_resource_attribute():
     )
     try:
         assert setup_telemetry(config=cfg) is True
-        assert OPENINFERENCE_PROJECT_NAME not in setup_mod._provider.resource.attributes
+        assert (
+            OPENINFERENCE_PROJECT_NAME
+            not in setup_mod._provider.resource.attributes
+        )
     finally:
         setup_mod.shutdown_telemetry()
 

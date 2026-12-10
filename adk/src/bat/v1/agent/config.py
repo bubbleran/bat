@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from typing_extensions import Self, deprecated
 
 from ...logging import create_logger
-from ...telemetry.privacy import TelemetryPrivacy, parse_privacy
+from ..telemetry.privacy import TelemetryPrivacy, parse_privacy
 
 logger = create_logger(__name__, "debug")
 
@@ -176,8 +176,8 @@ class TelemetrySettings(BaseModel):
     """OpenTelemetry settings (the enabling switch and exporter list).
 
     Named ``TelemetrySettings`` to avoid colliding with
-    ``bat.telemetry.config.TelemetryConfig``. ``AgentApplication`` reads these
-    directly and feeds them to ``TelemetryConfig.from_settings``.
+    ``bat.v1.telemetry.config.TelemetryConfig``. ``AgentApplication`` reads
+    these directly and feeds them to ``TelemetryConfig.from_settings``.
 
     Spans are fanned out to **every** entry in ``output``, e.g.::
 
@@ -508,9 +508,7 @@ class AgentConfig(BaseModel):
         for name in agent_names:
             try:
                 if a2a_conn := self.get_a2a_agent_connection(name):
-                    async with AsyncClient(
-                        timeout=a2a_conn.timeout
-                    ) as client:
+                    async with AsyncClient(timeout=a2a_conn.timeout) as client:
                         card_resolver = A2ACardResolver(
                             httpx_client=client,
                             base_url=a2a_conn.url,
@@ -559,8 +557,7 @@ class AgentConfig(BaseModel):
                     raise e
                 else:
                     logger.warning(
-                        "Failed to get name from MCP server "
-                        f" '{mcp.name}': {e}"
+                        f"Failed to get name from MCP server  '{mcp.name}': {e}"
                     )
 
         logger.debug(
@@ -596,8 +593,7 @@ class AgentConfig(BaseModel):
                         raise e
                     else:
                         logger.warning(
-                            "Failed to get name from Agent "
-                            f"'{agent.name}': {e}"
+                            f"Failed to get name from Agent '{agent.name}': {e}"
                         )
 
         logger.debug(

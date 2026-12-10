@@ -37,7 +37,7 @@ Optional extras: `openai`, `anthropic`, `ollama`, `nvidia` or `deepseek` for the
 ```python
 import asyncio
 import bat
-from graph import build_graph          # yours: returns a compiled graph
+from graph import build_graph  # yours: returns a compiled graph
 
 
 async def main():
@@ -57,7 +57,7 @@ asyncio.run(main())
 
 ## Previous API
 
-The previous API lives in `bat.v1` (`bat.v1.agent`, `bat.v1.prebuilt`, `bat.v1.chat_model_client`, `bat.v1.interop`): an agent written for 2026.10 only changes its imports, e.g. `from bat.v1.agent import AgentApplication`.
+The previous API lives in `bat.v1` (`bat.v1.agent`, `bat.v1.prebuilt`, `bat.v1.chat_model_client`, `bat.v1.interop`, `bat.v1.telemetry`): an agent written for 2026.10 only changes its imports, e.g. `from bat.v1.agent import AgentApplication`.
 It is deprecated and will be removed in the next release; see [docs/bat-adk.md](docs/bat-adk.md).
 
 ## Documentation

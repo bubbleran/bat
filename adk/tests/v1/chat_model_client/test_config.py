@@ -43,9 +43,7 @@ def test_load_requires_model(monkeypatch):
     monkeypatch.delenv("MODEL_PROVIDER", raising=False)
     monkeypatch.delenv("BASE_URL", raising=False)
 
-    with pytest.raises(
-        EnvironmentError, match="Model name not configured"
-    ):
+    with pytest.raises(EnvironmentError, match="Model name not configured"):
         ChatModelClientConfig.load()
 
 
@@ -53,9 +51,7 @@ def test_load_requires_model_provider_if_model_not_prefixed(monkeypatch):
     monkeypatch.setenv("MODEL", "llama3")
     monkeypatch.delenv("MODEL_PROVIDER", raising=False)
 
-    with pytest.raises(
-        EnvironmentError, match="provider not configured"
-    ):
+    with pytest.raises(EnvironmentError, match="provider not configured"):
         ChatModelClientConfig.load()
 
 

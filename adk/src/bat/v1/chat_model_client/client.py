@@ -60,7 +60,7 @@ class ChatModelClient:
 
     Token usage and timing are captured through OpenTelemetry spans (the
     OpenInference auto-instrumentation of the underlying chat model), not by
-    this client; see ``bat.telemetry``.
+    this client; see ``bat.v1.telemetry``.
 
     Args:
         chat_model_config (ChatModelClientConfig, optional):

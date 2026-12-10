@@ -72,6 +72,7 @@ class ChatModelClientConfig(BaseModel):
 
     class ConfigDict:
         arbitrary_types_allowed = True
+
     _config_defaults: ClassVar[Dict[str, Optional[str]]] = {}
 
     model: str

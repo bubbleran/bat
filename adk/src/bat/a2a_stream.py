@@ -109,6 +109,7 @@ def _to_agent_response(
         session=session.model_copy(),
     )
 
+
 def _to_part(value: object) -> Part:
     """A str as a text part, any other value as a data part."""
     if isinstance(value, str):

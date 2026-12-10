@@ -18,6 +18,7 @@ from .telemetry import TelemetryPrivacy, parse_privacy
 
 logger = create_logger(__name__, "debug")
 
+
 class EndpointConfig(BaseModel):
     """Where the agent is served. A port in `url` moves to `port`; a `url`
     without a scheme gets `http://`."""

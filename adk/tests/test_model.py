@@ -48,7 +48,9 @@ def test_openai_compatible_endpoint_does_not(calls):
 def test_reasoning_effort_per_provider(calls, provider, expected):
     init_model(
         ModelConfig(
-            provider=provider, name="m", base_url="http://x",
+            provider=provider,
+            name="m",
+            base_url="http://x",
             reasoning_effort="low",
         )
     )

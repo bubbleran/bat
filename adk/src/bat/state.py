@@ -1,7 +1,8 @@
+from typing import Annotated
+
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field, JsonValue
-from typing import Annotated
 
 
 def _latest_reducer(_: object, new: object) -> object:
@@ -19,6 +20,7 @@ class BATAgentState(BaseModel):
     the last write wins. The executor resets them on each request.
     Extend this class with fields specific to your agent.
     """
+
     messages: Annotated[list[AnyMessage], add_messages] = Field(
         default_factory=list
     )

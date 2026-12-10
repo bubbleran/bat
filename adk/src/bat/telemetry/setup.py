@@ -142,9 +142,7 @@ def setup_telemetry(config: Optional[TelemetryConfig] = None) -> bool:
         elif spec.kind == "otlp":
             otlp = OTLPSpanExporter(endpoint=spec.traces_endpoint)
             _add(BatchSpanProcessor, otlp)
-            logger.info(
-                "Telemetry: OTLP exporter -> %s.", spec.traces_endpoint
-            )
+            logger.info("Telemetry: OTLP exporter -> %s.", spec.traces_endpoint)
 
     logger.info(
         "Telemetry enabled (%d exporter(s), service=%s, privacy=%s).",

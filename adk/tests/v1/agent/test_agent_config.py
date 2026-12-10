@@ -1,7 +1,7 @@
 """Tests for the nested config.yaml schema on AgentConfig."""
 
-from bat.telemetry.privacy import TelemetryPrivacy
 from bat.v1.agent.config import AgentConfig
+from bat.v1.telemetry.privacy import TelemetryPrivacy
 
 
 def test_empty_config_has_no_optional_sections():

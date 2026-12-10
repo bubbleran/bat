@@ -281,10 +281,14 @@ class AgentGraph(ABC):
         snapshot = await self._graph.aget_state(config)
         for task in snapshot.tasks:
             interrupts.extend(task.interrupts)
-        return AgentTaskResult(
-            task_status=AgentTaskStatus.AGENT_TASK_STATUS_INPUT_REQUIRED,
-            content=interrupts[0].value,
-        ) if interrupts else None
+        return (
+            AgentTaskResult(
+                task_status=AgentTaskStatus.AGENT_TASK_STATUS_INPUT_REQUIRED,
+                content=interrupts[0].value,
+            )
+            if interrupts
+            else None
+        )
 
     def draw_mermaid(
         self,

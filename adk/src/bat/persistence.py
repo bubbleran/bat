@@ -18,6 +18,7 @@ async def init_checkpointer(
         # Imported here: they come with the `bat-adk[sqlite]` extra.
         import aiosqlite
         from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+
         saver = AsyncSqliteSaver(aiosqlite.connect(persistence.sqlite.file))
         await saver.setup()
     elif persistence.postgres:
@@ -26,6 +27,7 @@ async def init_checkpointer(
         from psycopg import AsyncConnection, sql
         from psycopg.rows import dict_row
         from psycopg_pool import AsyncConnectionPool
+
         schema_name = persistence.postgres.schema_name
         search_path = {}
         if schema_name:
@@ -65,11 +67,13 @@ def _task_store(persistence: PersistenceConfig) -> TaskStore:
     # sqlalchemy is imported here: it comes with the postgres or sqlite extra.
     if persistence.sqlite:
         from sqlalchemy.ext.asyncio import create_async_engine
+
         url = f"sqlite+aiosqlite:///{persistence.sqlite.file}"
         store = DatabaseTaskStore(create_async_engine(url))
     elif persistence.postgres:
         from sqlalchemy.engine import make_url
         from sqlalchemy.ext.asyncio import create_async_engine
+
         postgres = make_url(persistence.postgres.url).set(
             drivername="postgresql+psycopg"
         )

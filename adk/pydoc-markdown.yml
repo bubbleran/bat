@@ -32,6 +32,7 @@ renderer:
             - bat.remote_agents.*
             - bat.a2a_stream.*
             - bat.persistence.*
+            - bat.telemetry.setup.init_telemetry
         - title: Agent
           contents:
             - bat.v1.agent.config.*
@@ -52,10 +53,10 @@ renderer:
             - bat.v1.prebuilt.call_agent_node.*
         - title: Telemetry
           contents:
-            - bat.telemetry.config.*
-            - bat.telemetry.privacy.*
-            - bat.telemetry.setup.*
-            - bat.telemetry.attributes.*
+            - bat.v1.telemetry.config.*
+            - bat.v1.telemetry.privacy.*
+            - bat.v1.telemetry.setup.*
+            - bat.v1.telemetry.attributes.*
         - title: Interoperability
           contents:
             - bat.v1.interop.nvidia_nat.*

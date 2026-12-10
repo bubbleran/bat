@@ -17,13 +17,13 @@ from starlette.routing import Route
 from typing_extensions import deprecated
 
 from ...logging import create_logger
-from ...telemetry import (
+from ..chat_model_client import ChatModelClientConfig
+from ..telemetry import (
     TelemetryConfig,
     TelemetryPrivacyLevel,
     resolve_privacy,
     setup_telemetry,
 )
-from ..chat_model_client import ChatModelClientConfig
 from ._executor import MinimalAgentExecutor
 from .config import AgentConfig, TelemetrySettings
 from .graph import AgentGraph
@@ -100,7 +100,6 @@ class AgentApplication:
         config_path = os.getenv("CONFIG_PATH", "./config.yaml")
         self._config = AgentConfig.load(config_path)
 
-
         if self._config.model is not None:
             ChatModelClientConfig._set_defaults(
                 provider=self._config.model.provider,
@@ -118,10 +117,7 @@ class AgentApplication:
         )
         self._url = endpoint.url if endpoint is not None else None
 
-        self._agent_card_display = os.getenv(
-            "AGENT_CARD_DISPLAY", "1"
-        ) == "1"
-
+        self._agent_card_display = os.getenv("AGENT_CARD_DISPLAY", "1") == "1"
 
         agent_card_path = (
             self._config.agent_card
@@ -131,7 +127,6 @@ class AgentApplication:
         self._agent_card = self.load_agent_card(agent_card_path)
         if self._agent_card_display:
             display_agent_card(self._agent_card)
-
 
         enabled = False
         if self._config.telemetry is not None:
