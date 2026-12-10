@@ -91,7 +91,7 @@ class PersistenceConfig(BaseModel):
         return self
 
 
-class OutputConfig(BaseModel):
+class TelemetryOutputConfig(BaseModel):
     """One telemetry destination: a JSONL file, an OTLP collector or stdout."""
 
     type: Literal["local", "remote", "console"]
@@ -111,7 +111,7 @@ class TelemetrySettings(BaseModel):
     service_name: Optional[str] = None
     project_name: Optional[str] = None
     privacy: TelemetryPrivacy = TelemetryPrivacy.NONE
-    output: List[OutputConfig] = Field(default_factory=list)
+    output: List[TelemetryOutputConfig] = Field(default_factory=list)
 
     @field_validator("privacy", mode="before")
     @classmethod
