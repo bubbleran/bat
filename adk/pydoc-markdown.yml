@@ -33,33 +33,36 @@ renderer:
             - bat.a2a_stream.*
             - bat.persistence.*
             - bat.telemetry.setup.init_telemetry
-        - title: Agent
-          contents:
-            - bat.v1.agent.config.*
-            - bat.v1.agent.state.*
-            - bat.v1.agent.graph.*
-            - bat.v1.agent.application.*
-        - title: Chat Model Client
-          contents:
-            - bat.v1.chat_model_client.config.*
-            - bat.v1.chat_model_client.client.*
         - title: Logging
           contents:
             - bat.logging.logging.*
-        - title: Prebuilt
-          contents:
-            - bat.v1.prebuilt.prebuilt_workflow.*
-            - bat.v1.prebuilt.react_loop.*
-            - bat.v1.prebuilt.call_agent_node.*
-        - title: Telemetry
-          contents:
-            - bat.v1.telemetry.config.*
-            - bat.v1.telemetry.privacy.*
-            - bat.v1.telemetry.setup.*
-            - bat.v1.telemetry.attributes.*
-        - title: Interoperability
-          contents:
-            - bat.v1.interop.nvidia_nat.*
+        - title: Previous API (v1)
+          name: v1
+          children:
+            - title: Agent
+              contents:
+                - bat.v1.agent.config.*
+                - bat.v1.agent.state.*
+                - bat.v1.agent.graph.*
+                - bat.v1.agent.application.*
+            - title: Chat Model Client
+              contents:
+                - bat.v1.chat_model_client.config.*
+                - bat.v1.chat_model_client.client.*
+            - title: Prebuilt
+              contents:
+                - bat.v1.prebuilt.prebuilt_workflow.*
+                - bat.v1.prebuilt.react_loop.*
+                - bat.v1.prebuilt.call_agent_node.*
+            - title: Telemetry
+              contents:
+                - bat.v1.telemetry.config.*
+                - bat.v1.telemetry.privacy.*
+                - bat.v1.telemetry.setup.*
+                - bat.v1.telemetry.attributes.*
+            - title: Interoperability
+              contents:
+                - bat.v1.interop.nvidia_nat.*
 
   mkdocs_config:
     site_name: BAT
