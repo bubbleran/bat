@@ -23,6 +23,8 @@ class EndpointConfig(BaseModel):
     """Where the agent is served. A port in `url` moves to `port`; a `url`
     without a scheme gets `http://`."""
 
+    model_config = ConfigDict(extra="forbid")
+
     url: Optional[str] = None
     port: int = 9900
 
@@ -47,6 +49,8 @@ class EndpointConfig(BaseModel):
 class ModelConfig(BaseModel):
     """The chat model. MODEL, MODEL_PROVIDER and BASE_URL override it."""
 
+    model_config = ConfigDict(extra="forbid")
+
     provider: Optional[
         Literal["anthropic", "deepseek", "nvidia", "ollama", "openai"]
     ] = None
@@ -57,11 +61,15 @@ class ModelConfig(BaseModel):
 
 
 class PostgresConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     url: str
     schema_name: Optional[str] = Field(None, max_length=63)
 
 
 class SqliteConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     file: str
 
 
@@ -95,6 +103,8 @@ class PersistenceConfig(BaseModel):
 class TelemetryOutputConfig(BaseModel):
     """One telemetry destination: a JSONL file, an OTLP collector or stdout."""
 
+    model_config = ConfigDict(extra="forbid")
+
     type: Literal["local", "remote", "console"]
     file_path: Optional[str] = None
     endpoint: Optional[str] = None
@@ -108,6 +118,8 @@ class TelemetrySettings(BaseModel):
     everything, `content` redacts prompts, messages, completions and tool
     arguments, `names` also redacts span names, `full` also tool names.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     service_name: Optional[str] = None
     project_name: Optional[str] = None
@@ -124,6 +136,8 @@ class TelemetrySettings(BaseModel):
 class MCPServerConfig(BaseModel):
     """An MCP server. An unreachable server stops the agent."""
 
+    model_config = ConfigDict(extra="forbid")
+
     name: str
     url: str
     timeout: float = 60
@@ -136,11 +150,14 @@ class MCPServerConfig(BaseModel):
                 "`required` in mcp-servers is deprecated and ignored: "
                 "every server must answer at startup."
             )
+            data = {k: v for k, v in data.items() if k != "required"}
         return data
 
 
 class RemoteAgentConfig(BaseModel):
     """A remote A2A agent. An unreachable agent stops the agent."""
+
+    model_config = ConfigDict(extra="forbid")
 
     name: str
     url: str
@@ -154,6 +171,18 @@ class RemoteAgentConfig(BaseModel):
                 "`required` in remote-agents is deprecated and ignored: "
                 "every agent must answer at startup."
             )
+            data = {k: v for k, v in data.items() if k != "required"}
+        return data
+
+    @model_validator(mode="before")
+    @classmethod
+    def _protocol_is_deprecated(cls, data: object) -> object:
+        if isinstance(data, dict) and "protocol" in data:
+            logger.warning(
+                "`protocol` in remote-agents is deprecated and ignored: "
+                "remote agents speak A2A."
+            )
+            data = {k: v for k, v in data.items() if k != "protocol"}
         return data
 
 
@@ -161,7 +190,7 @@ class BATAgentConfig(BaseModel):
     """What config.yaml says about the agent. Data only: the `bat.init_*`
     functions open the connections."""
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     agent_card: Optional[str] = None
     endpoint: EndpointConfig = Field(default_factory=EndpointConfig)
@@ -183,6 +212,7 @@ class BATAgentConfig(BaseModel):
                 "`checkpoints` is deprecated and ignored: using "
                 "`persistence`, memory by default."
             )
+            data = {k: v for k, v in data.items() if k != "checkpoints"}
         return data
 
 

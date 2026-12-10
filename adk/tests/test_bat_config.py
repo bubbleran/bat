@@ -111,6 +111,36 @@ def test_persistence_wins_over_checkpoints(tmp_path):
     assert persistence.sqlite.file == "/d/a.db"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "modle: {}\n",
+        "endpoint:\n  prot: 9900\n",
+        "model:\n  nme: gpt\n",
+        "telemetry:\n  output:\n    - {type: local, path: a.jsonl}\n",
+        "remote-agents:\n  - {name: a, url: http://a, timout: 5}\n",
+    ],
+)
+def test_an_unknown_key_stops_the_load(tmp_path, text):
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        load_agent_config(_write(tmp_path, text))
+
+
+def test_deprecated_keys_are_dropped(tmp_path):
+    text = (
+        "remote-agents:\n"
+        "  - {name: a, url: http://a, protocol: a2a, required: false}\n"
+        "mcp-servers:\n"
+        "  - {name: m, url: http://m, required: false}\n"
+    )
+    config = load_agent_config(_write(tmp_path, text))
+
+    assert (config.remote_agents[0].name, config.mcp_servers[0].name) == (
+        "a",
+        "m",
+    )
+
+
 def test_a_database_without_its_extra_stops_the_load(tmp_path, monkeypatch):
     monkeypatch.setattr("bat.config.find_spec", lambda name: None)
     text = "persistence:\n  sqlite:\n    file: a.db\n"
