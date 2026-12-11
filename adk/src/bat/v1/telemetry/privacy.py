@@ -39,7 +39,7 @@ Levels
 from enum import IntEnum
 from typing import Literal
 
-from ...logging import create_logger
+from ..logging import create_logger
 
 logger = create_logger(__name__, "debug")
 TelemetryPrivacyLevel = Literal["none", "content", "names", "full"]

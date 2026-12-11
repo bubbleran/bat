@@ -1,3 +1,4 @@
+import logging
 import re
 import uuid
 from typing import Dict, List, Optional
@@ -32,11 +33,10 @@ from .a2a_stream import (
     _to_part,
 )
 from .config import RemoteAgentConfig
-from .logging import create_logger
 from .telemetry import attributes as attrs
 from .telemetry.setup import _inject_context
 
-logger = create_logger(__name__, "debug")
+logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
 
 

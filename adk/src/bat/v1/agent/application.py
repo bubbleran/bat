@@ -16,8 +16,8 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 from typing_extensions import deprecated
 
-from ...logging import create_logger
 from ..chat_model_client import ChatModelClientConfig
+from ..logging import create_logger
 from ..telemetry import (
     TelemetryConfig,
     TelemetryPrivacyLevel,

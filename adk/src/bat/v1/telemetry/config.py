@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from ...logging import create_logger
+from ..logging import create_logger
 from .privacy import TelemetryPrivacy, parse_privacy
 
 logger = create_logger(__name__, "debug")

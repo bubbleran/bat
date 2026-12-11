@@ -15,7 +15,7 @@ from langchain_mcp_adapters.sessions import (
 from pydantic import BaseModel, Field, field_validator, model_validator
 from typing_extensions import Self, deprecated
 
-from ...logging import create_logger
+from ..logging import create_logger
 from ..telemetry.privacy import TelemetryPrivacy, parse_privacy
 
 logger = create_logger(__name__, "debug")

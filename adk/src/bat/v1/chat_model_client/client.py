@@ -22,7 +22,7 @@ from langchain_core.tools import BaseTool
 from pydantic import BaseModel, ValidationError
 from typing_extensions import deprecated
 
-from ...logging import create_logger
+from ..logging import create_logger
 from .config import ChatModelClientConfig
 
 logger = create_logger(__name__, "debug")

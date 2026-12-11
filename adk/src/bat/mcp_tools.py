@@ -1,12 +1,12 @@
+import logging
 from typing import List, Optional
 
 from langchain_core.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
 
 from .config import MCPServerConfig
-from .logging import create_logger
 
-logger = create_logger(__name__, "debug")
+logger = logging.getLogger(__name__)
 
 
 async def init_mcp_clients(

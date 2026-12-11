@@ -1,3 +1,4 @@
+import logging
 from contextlib import aclosing
 from typing import (
     Any,
@@ -31,11 +32,10 @@ from opentelemetry.trace import Span, SpanKind
 from pydantic import JsonValue
 
 from .a2a_stream import _parse_resume, _serialize_text_and_data, _to_part
-from .logging import create_logger
 from .telemetry import attributes as attrs
 from .telemetry.setup import _extract_context
 
-logger = create_logger(__name__, "debug")
+logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
 
 

@@ -7,7 +7,7 @@ from a2a.types import StreamResponse, TaskState
 from pydantic import BaseModel
 from typing_extensions import deprecated
 
-from ...logging import create_logger
+from ..logging import create_logger
 
 logger = create_logger(__name__, "debug")
 

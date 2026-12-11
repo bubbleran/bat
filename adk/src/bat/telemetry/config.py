@@ -1,10 +1,10 @@
+import logging
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from ..logging import create_logger
 from .privacy import TelemetryPrivacy, _parse_privacy
 
-logger = create_logger(__name__, "debug")
+logger = logging.getLogger(__name__)
 
 _DEFAULT_SERVICE_NAME = "bat-agent"
 # Arize Phoenix listens on :6006 by default and ingests OTLP/HTTP at /v1/traces.

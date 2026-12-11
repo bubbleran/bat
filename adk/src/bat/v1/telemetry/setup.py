@@ -2,7 +2,7 @@ import atexit
 import contextlib
 from typing import Any, Dict, Optional
 
-from ...logging import create_logger
+from ..logging import create_logger
 from .attributes import OPENINFERENCE_PROJECT_NAME
 from .config import TelemetryConfig
 

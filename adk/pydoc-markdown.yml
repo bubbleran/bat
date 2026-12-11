@@ -33,9 +33,6 @@ renderer:
             - bat.a2a_stream.*
             - bat.persistence.*
             - bat.telemetry.setup.init_telemetry
-        - title: Logging
-          contents:
-            - bat.logging.logging.*
         - title: Previous API (v1)
           name: v1
           children:
@@ -60,6 +57,9 @@ renderer:
                 - bat.v1.telemetry.privacy.*
                 - bat.v1.telemetry.setup.*
                 - bat.v1.telemetry.attributes.*
+            - title: Logging
+              contents:
+                - bat.v1.logging.logging.*
             - title: Interoperability
               contents:
                 - bat.v1.interop.nvidia_nat.*

@@ -1,12 +1,12 @@
+import logging
 from typing import TypedDict
 
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 
 from .config import ModelConfig
-from .logging import create_logger
 
-logger = create_logger(__name__, "debug")
+logger = logging.getLogger(__name__)
 
 
 class _ProviderKwargs(TypedDict, total=False):

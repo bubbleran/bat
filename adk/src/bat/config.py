@@ -1,3 +1,4 @@
+import logging
 import os
 from importlib.util import find_spec
 from typing import Any, Dict, List, Literal, Optional, Self
@@ -13,10 +14,9 @@ from pydantic import (
     model_validator,
 )
 
-from .logging import create_logger
 from .telemetry.privacy import TelemetryPrivacy, _parse_privacy
 
-logger = create_logger(__name__, "debug")
+logger = logging.getLogger(__name__)
 
 
 class EndpointConfig(BaseModel):
@@ -218,8 +218,13 @@ class BATAgentConfig(BaseModel):
 
 def load_agent_config(path: Optional[str] = None) -> BATAgentConfig:
     """Load config.yaml (`CONFIG_PATH`, default ./config.yaml) without
-    touching the network. `.env` is loaded and `${VAR}` expanded first."""
+    touching the network. `.env` is loaded and `${VAR}` expanded first;
+    logging goes to stderr, `bat` at `LOG_LEVEL` (default info)."""
     load_dotenv()
+    logging.basicConfig(
+        format="%(levelname)-8s %(asctime)s %(name)s: %(message)s"
+    )
+    logging.getLogger("bat").setLevel(os.getenv("LOG_LEVEL", "info").upper())
     path = path or os.getenv("CONFIG_PATH", "./config.yaml")
     data = _read_yaml(path)
     model = _model_from_env(data.get("model") or {})

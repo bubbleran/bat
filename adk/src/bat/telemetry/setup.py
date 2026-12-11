@@ -1,10 +1,10 @@
 import atexit
 import contextlib
+import logging
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from opentelemetry import propagate, trace
 
-from ..logging import create_logger
 from .attributes import _OPENINFERENCE_PROJECT_NAME
 from .config import _TelemetryConfig
 from .privacy import TelemetryPrivacyLevel, _resolve_privacy
@@ -12,7 +12,7 @@ from .privacy import TelemetryPrivacyLevel, _resolve_privacy
 if TYPE_CHECKING:
     from ..config import BATAgentConfig
 
-logger = create_logger(__name__, "debug")
+logger = logging.getLogger(__name__)
 
 _provider = None
 
