@@ -126,37 +126,7 @@ def _serialize_text_and_data(text: str, data: List[JsonValue]) -> str:
     return "\n".join(lines)
 
 
-def _parse_resume(
-    text: str, data: List[JsonValue], *, waiting: bool
-) -> tuple[JsonValue, List[JsonValue]]:
-    """Separate the resume control envelope from ordinary application data.
-
-    A structured reply must have exactly one `{"resume": value}` part.
-    Text-only replies remain supported. Validate before applying updates.
-    """
-    indexes = [
-        index
-        for index, value in enumerate(data)
-        if isinstance(value, dict) and "resume" in value
-    ]
-    if len(indexes) > 1:
-        raise InvalidParamsError("Send at most one resume data part.")
-    if indexes:
-        index = indexes[0]
-        envelope = data[index]
-        if set(envelope) != {"resume"}:
-            raise InvalidParamsError(
-                "A resume envelope must contain only the 'resume' key; "
-                "send application data in separate parts."
-            )
-        if not waiting:
-            raise InvalidParamsError("No interrupt is waiting for a reply.")
-        return envelope["resume"], data[:index] + data[index + 1 :]
-    if waiting:
-        if data:
-            raise InvalidParamsError(
-                'Structured interrupt replies require {"resume": value}.'
-            )
-        if not text.strip():
-            raise InvalidParamsError("An interrupt reply cannot be empty.")
-    return text if waiting else None, data
+def _check_answer(text: str) -> None:
+    """The answer to a question is the reply's text: it cannot be empty."""
+    if not text.strip():
+        raise InvalidParamsError("An interrupt reply cannot be empty.")

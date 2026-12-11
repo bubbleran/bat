@@ -59,7 +59,7 @@ def _remote_graph(received):
             return {"messages": [AIMessage(f"confirmed {reply}")]}
         if text == "pick":
             reply = interrupt({"options": ["c7", "c8"]})
-            return {"messages": [AIMessage(f"picked {reply['cell']}")]}
+            return {"messages": [AIMessage(f"picked {reply}")]}
         return {
             "messages": [AIMessage(f"echo {text}")],
             "data_out": {"seen": text},
@@ -137,14 +137,14 @@ def test_input_required_keeps_the_task_for_the_next_send():
     assert session.task_id is None
 
 
-def test_structured_reply_requires_an_envelope_and_can_be_corrected():
+def test_reply_without_text_is_rejected_and_can_be_corrected():
     async def main(agent):
         asked = await agent.send_request("pick")
         session = asked.session
         task_id = session.task_id
         invalid = await agent.send_request({"cell": "c8"}, session)
         assert session.task_id == task_id
-        done = await agent.send_request({"resume": {"cell": "c7"}}, session)
+        done = await agent.send_request("c7", session)
         return invalid, done
 
     invalid, done = _with_remote(main)
@@ -157,7 +157,7 @@ def test_structured_reply_requires_an_envelope_and_can_be_corrected():
     "message, question, answer, result",
     [
         ("deploy", "Confirm?", "yes", "confirmed yes"),
-        ("pick", '{"options": ["c7", "c8"]}', {"cell": "c7"}, "picked c7"),
+        ("pick", '{"options": ["c7", "c8"]}', "c7", "picked c7"),
     ],
 )
 @pytest.mark.parametrize("mode", ["send_request", "as_tool"])
@@ -220,10 +220,8 @@ def test_send_request_resumes_successive_questions_without_repeating_exchanges(
         return {"messages": [AIMessage(answer)]}
 
     def approve(state):
-        answer = interrupt("Approve?", response_schema=bool)
-        return {
-            "messages": [AIMessage(f"{state['messages'][-1].text}: {answer}")]
-        }
+        answer = interrupt("Approve?", response_schema=str)
+        return {"messages": [AIMessage(f"approved: {answer}")]}
 
     builder = StateGraph(MessagesState)
     builder.add_node(window)
@@ -266,15 +264,15 @@ def test_send_request_resumes_successive_questions_without_repeating_exchanges(
         ].value == "Approve?"
         assert len(requests) == 2
 
-        out = await caller.ainvoke(Command(resume=False), config)
+        out = await caller.ainvoke(Command(resume="no"), config)
         assert not (await caller.aget_state(config)).interrupts
         return out["messages"][-1].text
 
-    assert _with_remote(main, graph=remote) == "evening: False"
+    assert _with_remote(main, graph=remote) == "approved: no"
     assert [message for message, _ in requests] == [
         "schedule",
-        {"resume": "evening"},
-        {"resume": False},
+        "evening",
+        "no",
     ]
     assert requests[0][1].task_id is None
     task_id = requests[1][1].task_id

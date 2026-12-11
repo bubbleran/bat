@@ -68,7 +68,7 @@ class RemoteAgentClient:
         Progress goes to the graph's stream.
 
         Outside a graph, return INPUT_REQUIRED to the caller. Answer with
-        `send_request({"resume": value}, response.session)`.
+        `send_request(text, response.session)`.
         """
         session = session or self._session()
         try:
@@ -86,7 +86,7 @@ class RemoteAgentClient:
                 response_schema=response.response_schema,
             )
             response = RemoteAgentResponse.model_validate(
-                await _send_once(self, {"resume": answer}, response.session)
+                await _send_once(self, answer, response.session)
             )
         return response
 

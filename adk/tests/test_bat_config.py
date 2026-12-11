@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from pydantic import ValidationError
 
-from bat.config import load_agent_config
+from bat.config import ModelConfig, load_agent_config
 
 
 @pytest.fixture(autouse=True)
@@ -55,6 +55,15 @@ def test_model_provider_env_keeps_the_colon_in_model(tmp_path, monkeypatch):
     assert (model.provider, model.name) == ("ollama", "llama3.1:8b")
 
 
+def test_model_env_tag_keeps_the_config_provider(tmp_path, monkeypatch):
+    path = _write(tmp_path, "model:\n  provider: ollama\n  name: llama3\n")
+    monkeypatch.setenv("MODEL", "qwen3:8b")
+
+    model = load_agent_config(path).model
+
+    assert (model.provider, model.name) == ("ollama", "qwen3:8b")
+
+
 def test_vars_are_expanded(tmp_path, monkeypatch):
     monkeypatch.setenv("DB", "postgresql://db/agent")
     text = "persistence:\n  postgres:\n    url: ${DB}\n"
@@ -76,7 +85,7 @@ def test_postgres_schema_name_is_read(tmp_path):
 def test_missing_file_gives_an_empty_config(tmp_path):
     config = load_agent_config(str(tmp_path / "nope.yaml"))
 
-    assert config.model is None
+    assert config.model == ModelConfig()
     assert config.endpoint.port == 9900
 
 

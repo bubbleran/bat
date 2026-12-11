@@ -13,6 +13,7 @@ from a2a.types import (
     TaskState,
     TaskStatusUpdateEvent,
 )
+from a2a.utils.errors import InvalidParamsError
 from google.protobuf.json_format import MessageToDict
 from langchain.agents import create_agent
 from langchain_core.language_models.fake_chat_models import (
@@ -443,6 +444,49 @@ def _confirm_graph(question):
     )
 
 
+async def _send(executor, text, task_id):
+    context = MagicMock()
+    context.message = new_message([new_text_part(text)], role=Role.ROLE_USER)
+    context.current_task = Task(id=task_id, context_id="context")
+    queue = AsyncMock()
+    await executor.execute(context, queue)
+    return [call.args[0] for call in queue.enqueue_event.call_args_list]
+
+
+def test_requests_on_one_context_run_one_at_a_time():
+    async def answer(state):
+        await asyncio.sleep(0.05)
+        text = state["messages"][-1].text
+        return {"messages": [AIMessage(f"answer to {text}")]}
+
+    graph = _graph(answer, checkpointer=InMemorySaver())
+    executor = BATAgentExecutor(graph, "Test Agent")
+
+    async def main():
+        await asyncio.gather(
+            _send(executor, "q1", "t1"), _send(executor, "q2", "t2")
+        )
+        config = {"configurable": {"thread_id": "context"}}
+        state = await graph.aget_state(config)
+        return [message.text for message in state.values["messages"]]
+
+    assert asyncio.run(main()) == ["q1", "answer to q1", "q2", "answer to q2"]
+
+
+def test_only_the_task_that_asked_may_answer():
+    executor = BATAgentExecutor(_confirm_graph("Deploy cell 7?"), "Test Agent")
+
+    async def main():
+        await _send(executor, "deploy", "asker")
+        with pytest.raises(InvalidParamsError, match="Task asker"):
+            await _send(executor, "yes", "other")
+        return await _send(executor, "yes", "asker")
+
+    events = asyncio.run(main())
+
+    assert events[0].artifact.parts[0].text == "confirmed: yes"
+
+
 def test_interrupt_asks_for_input_and_the_reply_resumes():
     graph = _confirm_graph("Deploy cell 7?")
 
@@ -457,17 +501,8 @@ def test_interrupt_asks_for_input_and_the_reply_resumes():
     assert _states(third) == ["TASK_STATE_INPUT_REQUIRED"]
 
 
-@pytest.mark.parametrize(
-    ("text", "data", "expected_resume"),
-    [
-        ("yes", {"cell": "c7"}, {"cell": "c7"}),
-        ("", {"cell": "c7"}, {"cell": "c7"}),
-        ("yes", None, "yes"),
-    ],
-)
-def test_interrupt_reply_updates_state_and_supplies_resume(
-    text, data, expected_resume
-):
+@pytest.mark.parametrize("data", [{"cell": "c7"}, None])
+def test_interrupt_reply_updates_state_and_its_text_is_the_answer(data):
     class WithData(MessagesState):
         data_in: Optional[dict]
         data_out: Optional[dict]
@@ -483,7 +518,7 @@ def test_interrupt_reply_updates_state_and_supplies_resume(
             text=state["messages"][-1].text,
             data_in=state["data_in"],
             data_out=state["data_out"],
-            resume=answer,
+            answer=answer,
         )
         return {"messages": [AIMessage("done")]}
 
@@ -491,25 +526,21 @@ def test_interrupt_reply_updates_state_and_supplies_resume(
         prepare, confirm, state=WithData, checkpointer=InMemorySaver()
     )
     first = _events(graph, "deploy", {"cell": "old"})
-    second = _events(
-        graph, text, {"resume": data} if data is not None else None
-    )
+    second = _events(graph, "yes", data)
 
     assert _states(first) == ["TASK_STATE_INPUT_REQUIRED"]
     assert _states(second) == ["TASK_STATE_COMPLETED"]
     assert seen == {
-        "text": text or "deploy",
-        "data_in": None,
+        "text": "yes",
+        "data_in": data,
         "data_out": None,
-        "resume": expected_resume,
+        "answer": "yes",
     }
     assert [p.text for p in second[0].artifact.parts] == ["done"]
 
 
-@pytest.mark.parametrize("text", ["yes", ""])
-def test_interrupt_reply_without_data_in_keeps_json_and_structured_resume(text):
+def test_interrupt_reply_without_data_in_keeps_json():
     seen = {}
-    data = {"answer": "yes"}
     extra = {"network": "net-a"}
 
     def confirm(state):
@@ -520,45 +551,17 @@ def test_interrupt_reply_without_data_in_keeps_json_and_structured_resume(text):
 
     graph = _graph(confirm, checkpointer=InMemorySaver())
     first = _events(graph, "deploy")
-    second = _events(graph, text, {"resume": data}, extra_data=[extra])
+    second = _events(graph, "yes", extra)
 
     assert _states(first) == ["TASK_STATE_INPUT_REQUIRED"]
     assert _states(second) == ["TASK_STATE_COMPLETED"]
-    assert seen["reply"] == data
+    assert seen["reply"] == "yes"
     assert len(seen["messages"]) == 2
     assert seen["messages"][0].text == "deploy"
     latest = seen["messages"][-1].text
-    prefix = f"{text}\n\n" if text else ""
-    assert latest.startswith(prefix + "Attached data (JSON):\n")
+    assert latest.startswith("yes\n\nAttached data (JSON):\n")
     payloads = latest.split("Attached data (JSON):\n", 1)[1]
     assert [json.loads(line) for line in payloads.splitlines()] == [extra]
-
-
-@pytest.mark.parametrize("value", [False, 0, "", None, [], {}])
-@pytest.mark.parametrize("state_schema", [MessagesState, BATAgentState])
-def test_falsy_resume_values_survive_a2a_parts_without_entering_history(
-    value, state_schema
-):
-    seen = {}
-
-    def confirm(state):
-        seen["answer"] = interrupt("Answer?")
-        messages = (
-            state.messages
-            if isinstance(state, BATAgentState)
-            else state["messages"]
-        )
-        seen["history"] = [message.text for message in messages]
-        if isinstance(state, BATAgentState):
-            assert state.data_in is None
-        return {"messages": [AIMessage("Done")]}
-
-    graph = _graph(confirm, state=state_schema, checkpointer=InMemorySaver())
-    _events(graph, "deploy")
-    events = _events(graph, "", {"resume": value})
-
-    assert _states(events) == ["TASK_STATE_COMPLETED"]
-    assert seen == {"answer": value, "history": ["deploy"]}
 
 
 def test_parallel_questions_are_asked_one_per_turn():
@@ -596,7 +599,7 @@ def test_sequential_interrupt_nodes_keep_the_latest_data_in_state():
     class WithData(MessagesState):
         data_in: Optional[dict]
         data_out: Optional[dict]
-        window: dict
+        window: str
 
     seen = {}
 
@@ -617,24 +620,14 @@ def test_sequential_interrupt_nodes_keep_the_latest_data_in_state():
         choose_window, confirm, state=WithData, checkpointer=InMemorySaver()
     )
     _events(graph, "deploy")
-    second = _events(
-        graph,
-        "15m",
-        {"resume": {"window": "15m"}},
-        extra_data=[{"network": "net-a"}],
-    )
-    third = _events(
-        graph,
-        "yes",
-        {"resume": {"apply": True}},
-        extra_data=[{"network": "net-b"}],
-    )
+    second = _events(graph, "15m", {"network": "net-a"})
+    third = _events(graph, "yes", {"network": "net-b"})
 
     assert _states(second) == ["TASK_STATE_INPUT_REQUIRED"]
     assert _states(third) == ["TASK_STATE_COMPLETED"]
     assert seen == {
-        "window": {"window": "15m"},
-        "apply": {"apply": True},
+        "window": "15m",
+        "apply": "yes",
         "data_in": {"network": "net-b"},
         "messages": ["deploy", "15m", "yes"],
     }
@@ -650,7 +643,7 @@ def test_interrupt_with_data_is_a_data_part():
 
 def test_agent_state_full_returns_across_sequential_interrupt_nodes():
     class WithWindow(BATAgentState):
-        window: dict | None = None
+        window: str | None = None
 
     seen = {}
     configs = []
@@ -685,20 +678,15 @@ def test_agent_state_full_returns_across_sequential_interrupt_nodes():
         checkpointer=InMemorySaver(),
     ).with_config({"max_concurrency": 1, "metadata": {"agent": "network"}})
     first = _events(graph, "deploy", {"network": "net-a"})
-    second = _events(graph, "", {"resume": {"window": "15m"}})
-    third = _events(
-        graph,
-        "",
-        {"resume": {"apply": True}},
-        extra_data=[{"operator": "alice"}],
-    )
+    second = _events(graph, "15m")
+    third = _events(graph, "yes", {"operator": "alice"})
 
     assert _states(first) == ["TASK_STATE_INPUT_REQUIRED"]
     assert _states(second) == ["TASK_STATE_INPUT_REQUIRED"]
     assert _states(third) == ["TASK_STATE_COMPLETED"]
     assert seen == {
-        "window": {"window": "15m"},
-        "apply": {"apply": True},
+        "window": "15m",
+        "apply": "yes",
         "data_in": {"operator": "alice"},
         "data_out": None,
     }
@@ -738,8 +726,8 @@ def test_agent_state_takes_several_answers_in_one_step(parallel):
     graph = builder.compile(checkpointer=InMemorySaver())
 
     assert _states(_events(graph, "start")) == ["TASK_STATE_INPUT_REQUIRED"]
-    one = _events(graph, "", {"resume": 1}, extra_data=[{"n": 1}])
-    two = _events(graph, "", {"resume": 2}, extra_data=[{"n": 2}])
+    one = _events(graph, "1", {"n": 1})
+    two = _events(graph, "2", {"n": 2})
 
     assert _states(one) == ["TASK_STATE_INPUT_REQUIRED"]
     assert _states(two) == ["TASK_STATE_COMPLETED"]

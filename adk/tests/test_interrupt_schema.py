@@ -44,7 +44,7 @@ def _metadata(schema):
     [
         (None, "Continue?", "yes"),
         (str, "Describe the change", "Some details"),
-        (Approval, {"question": "Approve?"}, {"approved": True}),
+        (str, {"question": "Approve?"}, "yes"),
     ],
 )
 def test_schema_is_metadata_and_text_replies_still_work(
@@ -53,10 +53,7 @@ def test_schema_is_metadata_and_text_replies_still_work(
     seen = []
 
     def confirm(state):
-        reply = interrupt(question, response_schema=schema)
-        seen.append(
-            reply.model_dump() if isinstance(reply, BaseModel) else reply
-        )
+        seen.append(interrupt(question, response_schema=schema))
         return {"messages": [AIMessage("Done")]}
 
     graph = _graph(confirm, checkpointer=InMemorySaver())
@@ -71,11 +68,7 @@ def test_schema_is_metadata_and_text_replies_still_work(
     )
     assert MessageToDict(message.metadata) == expected_metadata
 
-    done = (
-        _events(graph, answer)
-        if isinstance(answer, str)
-        else _events(graph, "", {"resume": answer})
-    )
+    done = _events(graph, answer)
     assert _states(done) == ["TASK_STATE_COMPLETED"]
     assert seen == [answer]
 
@@ -134,16 +127,7 @@ class _FakeModel(GenericFakeChatModel):
     "schema, remote_question, answer",
     [
         (str, "What is your answer?", "Some details"),
-        (
-            Approval,
-            "What is your answer?",
-            {"approved": True},
-        ),
-        (
-            Approval,
-            {"question": "Approve?", "network": "net-b"},
-            {"approved": True},
-        ),
+        (str, {"question": "Approve?", "network": "net-b"}, "yes"),
     ],
 )
 @pytest.mark.parametrize("mode", ["send_request", "as_tool"])
@@ -158,10 +142,7 @@ def test_schema_survives_remote_call_and_supervisor_a2a_stream(
         return {}
 
     def confirm(state):
-        result = interrupt(remote_question, response_schema=schema)
-        confirmed.append(
-            result.model_dump() if isinstance(result, BaseModel) else result
-        )
+        confirmed.append(interrupt(remote_question, response_schema=schema))
         return {"messages": [AIMessage("Confirmed")]}
 
     def server(graph, name, port):
@@ -231,11 +212,7 @@ def test_schema_survives_remote_call_and_supervisor_a2a_stream(
                 message.update(
                     taskId=waiting["id"], contextId=waiting["contextId"]
                 )
-                message["parts"] = (
-                    [{"text": answer}]
-                    if isinstance(answer, str)
-                    else [{"data": {"resume": answer}}]
-                )
+                message["parts"] = [{"text": answer}]
                 response = await http.post(url, json=body, headers=headers)
                 assert (
                     response.json()["result"]["task"]["status"]["state"]

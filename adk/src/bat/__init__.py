@@ -1,15 +1,8 @@
-import logging
 import os
 
 # The A2A SDK reads its instrumentation switch at import: the ADK opens its
 # own spans instead.
 os.environ.setdefault("OTEL_INSTRUMENTATION_A2A_SDK_ENABLED", "false")
-
-_handler = logging.StreamHandler()
-_handler.setFormatter(
-    logging.Formatter("%(levelname)-8s %(asctime)s %(name)s: %(message)s")
-)
-logging.getLogger("bat").addHandler(_handler)
 
 from .a2a_stream import RemoteAgentResponse, RemoteTaskContext
 from .config import BATAgentConfig, load_agent_config

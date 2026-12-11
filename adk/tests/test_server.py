@@ -141,11 +141,6 @@ def test_invalid_resume_requests_leave_task_and_checkpoint_unchanged(method):
                     return next(event for event in events if "error" in event)
                 return response.json()
 
-            unexpected = await request(
-                [{"data": {"resume": True}}], rpc_method=method
-            )
-            assert unexpected["error"]["code"] == -32602
-            assert seen == {}
             first = await request([{"text": "deploy"}])
             waiting = first["result"]["task"]
             assert waiting["status"]["state"] == "TASK_STATE_INPUT_REQUIRED"
@@ -153,9 +148,7 @@ def test_invalid_resume_requests_leave_task_and_checkpoint_unchanged(method):
             before = await graph.aget_state(graph_config)
 
             for parts in (
-                [{"text": "yes"}, {"data": {"unrelated": True}}],
-                [{"data": {"resume": True}}, {"data": {"resume": False}}],
-                [{"data": {"resume": True, "network": "net-a"}}],
+                [{"data": {"network": "net-a"}}],
                 [{"text": "   "}],
             ):
                 rejected = await request(parts, waiting, method)
@@ -180,11 +173,7 @@ def test_invalid_resume_requests_leave_task_and_checkpoint_unchanged(method):
                 assert after.interrupts == before.interrupts
 
             done = await request(
-                [
-                    {"text": "context"},
-                    {"data": {"network": "net-a"}},
-                    {"data": {"resume": False}},
-                ],
+                [{"text": "context"}, {"data": {"network": "net-a"}}],
                 waiting,
             )
             assert (
@@ -194,7 +183,7 @@ def test_invalid_resume_requests_leave_task_and_checkpoint_unchanged(method):
 
     asyncio.run(main())
     assert seen == {
-        "answer": False,
+        "answer": "context",
         "data_in": {"network": "net-a"},
         "data_out": None,
         "messages": ["deploy", "context"],

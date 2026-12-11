@@ -1,7 +1,7 @@
 import logging
 import os
 from importlib.util import find_spec
-from typing import Any, Dict, List, Literal, Optional, Self
+from typing import Any, Dict, List, Literal, Optional, Self, get_args
 from urllib.parse import urlsplit
 
 import yaml
@@ -45,14 +45,15 @@ class EndpointConfig(BaseModel):
         return self
 
 
+_Provider = Literal["anthropic", "deepseek", "nvidia", "ollama", "openai"]
+
+
 class ModelConfig(BaseModel):
     """The chat model. MODEL, MODEL_PROVIDER and BASE_URL override it."""
 
     model_config = ConfigDict(extra="forbid")
 
-    provider: Optional[
-        Literal["anthropic", "deepseek", "nvidia", "ollama", "openai"]
-    ] = None
+    provider: Optional[_Provider] = None
     name: Optional[str] = None
     base_url: Optional[str] = None
     reasoning_effort: Optional[str] = None
@@ -193,7 +194,7 @@ class BATAgentConfig(BaseModel):
 
     agent_card: Optional[str] = None
     endpoint: EndpointConfig = Field(default_factory=EndpointConfig)
-    model: Optional[ModelConfig] = None
+    model: ModelConfig = Field(default_factory=ModelConfig)
     persistence: PersistenceConfig = Field(default_factory=PersistenceConfig)
     telemetry: TelemetrySettings = Field(default_factory=TelemetrySettings)
     mcp_servers: List[MCPServerConfig] = Field(
@@ -237,14 +238,16 @@ def _read_yaml(path: str) -> Dict[str, Any]:
 
 
 def _model_from_env(model: Dict[str, object]) -> Dict[str, object]:
-    """`model` with MODEL (`provider:name` allowed), MODEL_PROVIDER and
-    BASE_URL applied: the operator sets them."""
+    """`model` with MODEL, MODEL_PROVIDER and BASE_URL applied: the
+    operator sets them. MODEL may start with `provider:`; any other colon
+    is part of the name."""
     result = dict(model)
     name = os.getenv("MODEL")
     provider = os.getenv("MODEL_PROVIDER")
     base_url = os.getenv("BASE_URL")
-    if name and not provider and ":" in name:
-        provider, name = name.split(":", 1)
+    prefix, _, rest = (name or "").partition(":")
+    if not provider and rest and prefix in get_args(_Provider):
+        provider, name = prefix, rest
     if name:
         result["name"] = name
     if provider:

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import aclosing
 from typing import (
@@ -10,6 +11,7 @@ from typing import (
     Tuple,
     override,
 )
+from weakref import WeakValueDictionary
 
 from a2a.helpers import (
     get_data_parts,
@@ -31,7 +33,7 @@ from opentelemetry import trace
 from opentelemetry.trace import Span, SpanKind
 from pydantic import JsonValue
 
-from .a2a_stream import _parse_resume, _serialize_text_and_data, _to_part
+from .a2a_stream import _check_answer, _serialize_text_and_data, _to_part
 from .telemetry import attributes as attrs
 from .telemetry.setup import _extract_context
 
@@ -70,9 +72,10 @@ class BATAgentExecutor(AgentExecutor):
     `AIMessage` is the answer if its ID is new in this request. The
     request's first data part arrives in `data_in` if declared; otherwise
     all data parts are appended to the user's text as JSON. `data_out`
-    goes back as a data part next to the answer. Interrupt replies update
-    the same fields, excluding the resume control envelope. `interrupt()`
-    returns the inner `resume` value, or the text for text-only replies.
+    goes back as a data part next to the answer. A reply to a question
+    updates the same fields, and `interrupt()` returns its text. Requests
+    on one context run one at a time, and while a question waits only the
+    task that asked it may send a message.
     """
 
     def __init__(self, graph: CompiledStateGraph, agent_name: str) -> None:
@@ -83,6 +86,9 @@ class BATAgentExecutor(AgentExecutor):
             )
         self.graph = graph
         self.agent_name = agent_name
+        self._locks: WeakValueDictionary[str, asyncio.Lock] = (
+            WeakValueDictionary()
+        )
 
     @override
     async def execute(
@@ -92,13 +98,17 @@ class BATAgentExecutor(AgentExecutor):
     ) -> None:
         task = await _task(context, event_queue)
         updater = TaskUpdater(event_queue, task.id, task.context_id)
-        with _agent_span(self.agent_name, task, context.message):
-            try:
-                await self._run(context.message, task, updater)
-            except InvalidParamsError:
-                raise
-            except Exception as e:
-                await _fail_update(e, task, updater)
+        # Concurrent runs on one thread start from the same checkpoint, and
+        # the last to write drops the other's turn.
+        lock = self._locks.setdefault(task.context_id, asyncio.Lock())
+        async with lock:
+            with _agent_span(self.agent_name, task, context.message):
+                try:
+                    await self._run(context.message, task, updater)
+                except InvalidParamsError:
+                    raise
+                except Exception as e:
+                    await _fail_update(e, task, updater)
 
     @override
     async def cancel(
@@ -117,18 +127,20 @@ class BATAgentExecutor(AgentExecutor):
         updater: TaskUpdater,
     ) -> None:
         config: RunnableConfig = {
-            "configurable": {"thread_id": task.context_id}
+            "configurable": {"thread_id": task.context_id},
+            # Saved in the checkpoints: `_pending` reads who asked.
+            "metadata": {"a2a_task_id": task.id},
         }
         text = get_message_text(message)
         data = get_data_parts(message.parts)
         pending = await self._pending(config)
-        answer, data = _parse_resume(text, data, waiting=bool(pending))
         values = _state_from_parts(text, data, self.graph.channels)
         input: Command | Dict[str, object]
         if pending:
+            _check_answer(text)
             input = Command(
                 update=values,
-                resume={pending[0].id: answer},
+                resume={pending[0].id: text},
             )
         else:
             input = values
@@ -142,12 +154,20 @@ class BATAgentExecutor(AgentExecutor):
         )
 
     async def _pending(self, config: RunnableConfig) -> Tuple[Interrupt, ...]:
-        """The `interrupt()`s the thread waits on; the first one was asked."""
+        """The `interrupt()`s the thread waits on; the first one was asked.
+        A message from another task than the one that asked is rejected."""
         pending: Tuple[Interrupt, ...] = ()
         if self.graph.checkpointer:
             # retrieve the last state of the graph for that thread
             snapshot = await self.graph.aget_state(config)
             pending = snapshot.interrupts
+            asker = (snapshot.metadata or {}).get("a2a_task_id")
+            # A thread paused before this field existed takes any reply.
+            if pending and asker and asker != config["metadata"]["a2a_task_id"]:
+                raise InvalidParamsError(
+                    f"Task {asker} is waiting for an answer: reply with its "
+                    "taskId."
+                )
         return pending
 
     async def _stream(

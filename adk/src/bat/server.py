@@ -3,7 +3,7 @@ import os
 from typing import Optional
 
 import uvicorn
-from a2a.helpers import get_data_parts, get_message_text
+from a2a.helpers import get_message_text
 from a2a.server.agent_execution import (
     AgentExecutor,
     RequestContext,
@@ -18,7 +18,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from .a2a_stream import _parse_resume
+from .a2a_stream import _check_answer
 from .config import BATAgentConfig, EndpointConfig
 from .executor import BATAgentExecutor
 from .persistence import _task_store
@@ -104,13 +104,13 @@ class _ResumeContextBuilder(SimpleRequestContextBuilder):
         )
         if request.message is not None:
             pending = await self.executor._pending(
-                {"configurable": {"thread_id": request.context_id}}
+                {
+                    "configurable": {"thread_id": request.context_id},
+                    "metadata": {"a2a_task_id": request.task_id},
+                }
             )
-            _parse_resume(
-                get_message_text(request.message),
-                get_data_parts(request.message.parts),
-                waiting=bool(pending),
-            )
+            if pending:
+                _check_answer(get_message_text(request.message))
         return request
 
 

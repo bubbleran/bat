@@ -1,6 +1,5 @@
 import asyncio
 
-import pytest
 from a2a.helpers import new_message, new_text_part
 from a2a.types import (
     StreamResponse,
@@ -8,58 +7,8 @@ from a2a.types import (
     TaskStatus,
     TaskStatusUpdateEvent,
 )
-from a2a.utils.errors import InvalidParamsError
 
-from bat.a2a_stream import (
-    RemoteTaskContext,
-    _parse_resume,
-    _read_agent_response,
-)
-
-
-@pytest.mark.parametrize(
-    "value", [False, 0, "", None, [], {}, {"approved": True}]
-)
-@pytest.mark.parametrize("position", [0, 1, 2])
-def test_resume_envelope_preserves_value_and_application_parts(value, position):
-    application = [{"network": "net-a"}, {"options": []}]
-    parts = application.copy()
-    parts.insert(position, {"resume": value})
-    original = parts.copy()
-
-    answer, data = _parse_resume("context", parts, waiting=True)
-
-    assert answer == value
-    assert type(answer) is type(value)
-    assert data == application
-    assert parts == original
-
-
-@pytest.mark.parametrize(
-    "text, parts, waiting",
-    [
-        ("yes", [{"approved": True}], True),
-        ("", [None], True),
-        ("", [{"resume": True}, {"resume": False}], True),
-        ("", [{"resume": True, "network": "net-a"}], True),
-        ("", [{"resume": None}], False),
-        ("", [], True),
-        ("   ", [], True),
-    ],
-)
-def test_invalid_resume_requests_are_rejected(text, parts, waiting):
-    with pytest.raises(InvalidParamsError):
-        _parse_resume(text, parts, waiting=waiting)
-
-
-def test_text_replies_preserve_original_text():
-    assert _parse_resume(" yes \n", [], waiting=True) == (" yes \n", [])
-
-
-def test_ordinary_application_data_is_not_interpreted_as_resume():
-    data = [{"request": {"resume": "an application field"}}, False]
-
-    assert _parse_resume("hello", data, waiting=False) == (None, data)
+from bat.a2a_stream import RemoteTaskContext, _read_agent_response
 
 
 def test_message_only_remote_reply_uses_the_shared_reply_converter():
