@@ -46,13 +46,14 @@ class EndpointConfig(BaseModel):
         return self
 
 
-_Provider = Literal["anthropic", "deepseek", "nvidia", "ollama", "openai"]
+_Provider = Literal[
+    "anthropic", "deepseek", "meta", "nvidia", "ollama", "openai"
+]
 
 
 class ModelConfig(BaseModel):
     """The chat model. MODEL, MODEL_PROVIDER and BASE_URL override it.
-    `provider` is one of the five with a bat-adk extra, a subset of
-    LangChain's `init_chat_model` providers."""
+    `provider` is one of the providers with a bat-adk extra."""
 
     model_config = ConfigDict(extra="forbid")
 

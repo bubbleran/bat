@@ -24,7 +24,6 @@ def test_openai_without_base_url_uses_the_responses_api(calls):
         {
             "model": "gpt-4.1",
             "model_provider": "openai",
-            "base_url": None,
             "use_responses_api": True,
         }
     ]
