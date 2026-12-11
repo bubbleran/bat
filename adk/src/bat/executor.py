@@ -35,7 +35,7 @@ from pydantic import JsonValue
 
 from .a2a_stream import _check_answer, _serialize_text_and_data, _to_part
 from .telemetry import attributes as attrs
-from .telemetry.setup import _extract_context
+from .telemetry.setup import extract_context
 
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
@@ -50,15 +50,15 @@ def _agent_span(
     metadata = MessageToDict(message.metadata)
     carrier = {k: v for k, v in metadata.items() if isinstance(v, str)}
     return tracer.start_as_current_span(
-        f"{attrs._OP_INVOKE_AGENT} {agent_name}",
-        context=_extract_context(carrier),
+        f"{attrs.OP_INVOKE_AGENT} {agent_name}",
+        context=extract_context(carrier),
         kind=SpanKind.INTERNAL,
         attributes={
-            attrs._GEN_AI_OPERATION_NAME: attrs._OP_INVOKE_AGENT,
-            attrs._GEN_AI_AGENT_NAME: agent_name,
-            attrs._GEN_AI_CONVERSATION_ID: task.context_id,
-            attrs._SESSION_ID: task.context_id,
-            attrs._BAT_TASK_ID: task.id,
+            attrs.GEN_AI_OPERATION_NAME: attrs.OP_INVOKE_AGENT,
+            attrs.GEN_AI_AGENT_NAME: agent_name,
+            attrs.GEN_AI_CONVERSATION_ID: task.context_id,
+            attrs.SESSION_ID: task.context_id,
+            attrs.BAT_TASK_ID: task.id,
         },
     )
 

@@ -11,9 +11,9 @@ from opentelemetry.trace import SpanContext, SpanKind, TraceFlags
 
 from bat.telemetry.privacy import TelemetryPrivacy
 from bat.telemetry.redaction import (
-    _REDACTED,
-    _redact_attributes,
-    _RedactingSpanExporter,
+    REDACTED,
+    RedactingSpanExporter,
+    redact_attributes,
 )
 
 
@@ -55,15 +55,15 @@ def _span(name="tools", attributes=None):
 
 
 def test_tool_description_and_schema_are_redacted():
-    out = _redact_attributes(
+    out = redact_attributes(
         {
             "tool.name": "reboot_ran",
             "tool.description": "Reboots the RAN node; disruptive",
             "tool.parameters": '{"cell_id": "string"}',
         }
     )
-    assert out["tool.description"] == _REDACTED
-    assert out["tool.parameters"] == _REDACTED
+    assert out["tool.description"] == REDACTED
+    assert out["tool.parameters"] == REDACTED
     # Identity is preserved: the eval engine keys tool-call metrics off it.
     assert out["tool.name"] == "reboot_ran"
 
@@ -76,13 +76,13 @@ def test_nested_tool_call_arguments_are_redacted():
     name_key = (
         "llm.output_messages.0.message.tool_calls.0.tool_call.function.name"
     )
-    out = _redact_attributes({key: '{"cell_id": "42"}', name_key: "reboot_ran"})
-    assert out[key] == _REDACTED
+    out = redact_attributes({key: '{"cell_id": "42"}', name_key: "reboot_ran"})
+    assert out[key] == REDACTED
     assert out[name_key] == "reboot_ran"
 
 
 def test_usage_attributes_survive_redaction():
-    out = _redact_attributes(
+    out = redact_attributes(
         {"llm.token_count.total": 42, "llm.token_count.prompt": 10}
     )
     assert out["llm.token_count.total"] == 42
@@ -91,17 +91,17 @@ def test_usage_attributes_survive_redaction():
 
 def test_exporter_redacts_tool_content_but_keeps_span_name():
     cap = _CapturingExporter()
-    exp = _RedactingSpanExporter(cap, privacy=TelemetryPrivacy.CONTENT)
+    exp = RedactingSpanExporter(cap, privacy=TelemetryPrivacy.CONTENT)
     exp.export([_span("call_tool", {"tool.description": "secret"})])
 
     (got,) = cap.spans
-    assert got.attributes["tool.description"] == _REDACTED
+    assert got.attributes["tool.description"] == REDACTED
     assert got.name == "call_tool"
 
 
 def test_span_names_replaced_by_openinference_kind():
     cap = _CapturingExporter()
-    exp = _RedactingSpanExporter(cap, privacy=TelemetryPrivacy.NAMES)
+    exp = RedactingSpanExporter(cap, privacy=TelemetryPrivacy.NAMES)
     exp.export([_span("classify_intent", {"openinference.span.kind": "CHAIN"})])
 
     (got,) = cap.spans
@@ -114,14 +114,14 @@ def test_span_names_replaced_by_openinference_kind():
 
 def test_span_name_falls_back_to_redacted_without_kind():
     cap = _CapturingExporter()
-    exp = _RedactingSpanExporter(cap, privacy=TelemetryPrivacy.NAMES)
+    exp = RedactingSpanExporter(cap, privacy=TelemetryPrivacy.NAMES)
     exp.export([_span("my_private_node", {})])
-    assert cap.spans[0].name == _REDACTED
+    assert cap.spans[0].name == REDACTED
 
 
 def test_flush_and_shutdown_delegate():
     cap = _CapturingExporter()
-    exp = _RedactingSpanExporter(cap)
+    exp = RedactingSpanExporter(cap)
     assert exp.force_flush() is True
     exp.shutdown()
     assert cap.flushed and cap.shut_down
@@ -130,7 +130,7 @@ def test_flush_and_shutdown_delegate():
 def test_full_level_also_redacts_tool_names():
     """`full` trades the eval engine's tool-call metrics for a hidden
     tool inventory."""
-    out = _redact_attributes(
+    out = redact_attributes(
         {
             "tool.name": "reboot_ran",
             "gen_ai.tool.name": "reboot_ran",
@@ -138,8 +138,8 @@ def test_full_level_also_redacts_tool_names():
         },
         hide_tool_names=True,
     )
-    assert out["tool.name"] == _REDACTED
-    assert out["gen_ai.tool.name"] == _REDACTED
+    assert out["tool.name"] == REDACTED
+    assert out["gen_ai.tool.name"] == REDACTED
     assert out["llm.token_count.total"] == 7
 
 
@@ -154,7 +154,7 @@ def test_levels_are_cumulative():
 
 def test_inputs_and_outputs_are_content():
     """What one agent asked another, and what came back, are content."""
-    out = _redact_attributes(
+    out = redact_attributes(
         {
             "input.value": "Create network lab-1",
             "output.value": "Draft ready",
@@ -162,8 +162,8 @@ def test_inputs_and_outputs_are_content():
         }
     )
 
-    assert out["input.value"] == _REDACTED
-    assert out["output.value"] == _REDACTED
+    assert out["input.value"] == REDACTED
+    assert out["output.value"] == REDACTED
     assert out["gen_ai.agent.name"] == "Network Operations Agent"
 
 
@@ -201,14 +201,14 @@ def test_error_messages_are_redacted_as_content():
     )
     delegate = _CapturingExporter()
 
-    _RedactingSpanExporter(delegate, privacy=TelemetryPrivacy.CONTENT).export(
+    RedactingSpanExporter(delegate, privacy=TelemetryPrivacy.CONTENT).export(
         [span]
     )
 
     out = delegate.spans[0]
     assert out.status.status_code is StatusCode.ERROR
-    assert out.status.description == _REDACTED
+    assert out.status.description == REDACTED
     event = out.events[0]
     assert event.attributes["exception.type"] == "ValueError"
-    assert event.attributes["exception.message"] == _REDACTED
-    assert event.attributes["exception.stacktrace"] == _REDACTED
+    assert event.attributes["exception.message"] == REDACTED
+    assert event.attributes["exception.stacktrace"] == REDACTED

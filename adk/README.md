@@ -57,7 +57,7 @@ asyncio.run(main())
 
 ## Previous API
 
-The previous API lives in `bat.v1` (`bat.v1.agent`, `bat.v1.prebuilt`, `bat.v1.chat_model_client`, `bat.v1.interop`, `bat.v1.telemetry`, `bat.v1.logging`): an agent written for 2026.10 only changes its imports, e.g. `from bat.v1.agent import AgentApplication`.
+The previous API lives in `bat.v1` (`bat.v1.agent`, `bat.v1.prebuilt`, `bat.v1.chat_model_client`, `bat.v1.interop`, `bat.v1.logging`; `bat.telemetry` serves both APIs). Its old paths (`bat.agent`, `bat.prebuilt`, …) still import it with a `FutureWarning`, so an agent written for 2026.10 runs unchanged.
 It is deprecated and will be removed in the next release; see [docs/bat-adk.md](docs/bat-adk.md).
 
 ## Documentation

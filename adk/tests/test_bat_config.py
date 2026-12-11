@@ -72,6 +72,21 @@ def test_vars_are_expanded(tmp_path, monkeypatch):
     assert persistence.postgres.url == "postgresql://db/agent"
 
 
+def test_a_var_value_cannot_change_the_yaml(tmp_path, monkeypatch):
+    monkeypatch.setenv("PG_PASSWORD", "s3cret #1")
+    text = "persistence:\n  postgres:\n    url: pg://u:${PG_PASSWORD}@db\n"
+    postgres = load_agent_config(_write(tmp_path, text)).persistence.postgres
+
+    assert postgres.url == "pg://u:s3cret #1@db"
+
+
+def test_an_unset_var_is_an_error(tmp_path):
+    text = "persistence:\n  postgres:\n    url: pg://u:${PG_UNSET}@db\n"
+
+    with pytest.raises(ValueError, match="PG_UNSET"):
+        load_agent_config(_write(tmp_path, text))
+
+
 def test_postgres_schema_name_is_read(tmp_path):
     text = (
         "persistence:\n  postgres:\n    url: postgresql://pg:5432\n"

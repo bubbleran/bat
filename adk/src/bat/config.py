@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 from importlib.util import find_spec
 from typing import Any, Dict, List, Literal, Optional, Self, get_args
 from urllib.parse import urlsplit
@@ -13,7 +14,7 @@ from pydantic import (
     model_validator,
 )
 
-from .telemetry.privacy import TelemetryPrivacy, _parse_privacy
+from .telemetry.privacy import TelemetryPrivacy, parse_privacy
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,9 @@ _Provider = Literal["anthropic", "deepseek", "nvidia", "ollama", "openai"]
 
 
 class ModelConfig(BaseModel):
-    """The chat model. MODEL, MODEL_PROVIDER and BASE_URL override it."""
+    """The chat model. MODEL, MODEL_PROVIDER and BASE_URL override it.
+    `provider` is one of the five with a bat-adk extra, a subset of
+    LangChain's `init_chat_model` providers."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -130,7 +133,7 @@ class TelemetrySettings(BaseModel):
     @classmethod
     def _parse_privacy(cls, value: object) -> TelemetryPrivacy:
         # A typo must fail, not fall back to `none` and export in the clear.
-        return _parse_privacy(value)
+        return parse_privacy(value)
 
 
 class MCPServerConfig(BaseModel):
@@ -218,7 +221,8 @@ class BATAgentConfig(BaseModel):
 
 def load_agent_config(path: Optional[str] = None) -> BATAgentConfig:
     """Load config.yaml (`CONFIG_PATH`, default ./config.yaml) without
-    touching the network. `${VAR}` is expanded first."""
+    touching the network. `${VAR}` in its values is replaced from the
+    environment; an unset VAR raises `ValueError`."""
     path = path or os.getenv("CONFIG_PATH", "./config.yaml")
     data = _read_yaml(path)
     model = _model_from_env(data.get("model") or {})
@@ -231,10 +235,31 @@ def _read_yaml(path: str) -> Dict[str, Any]:
     data: Dict[str, Any] = {}
     if os.path.exists(path):
         with open(path) as file:
-            data = yaml.safe_load(os.path.expandvars(file.read())) or {}
+            data = _expand_vars(yaml.safe_load(file) or {})
     else:
         logger.warning(f"No config file at '{path}': using an empty config.")
     return data
+
+
+def _expand_vars(value: Any) -> Any:
+    """`${VAR}` in the parsed strings: a value can no longer change the YAML
+    structure."""
+    if isinstance(value, dict):
+        result = {key: _expand_vars(item) for key, item in value.items()}
+    elif isinstance(value, list):
+        result = [_expand_vars(item) for item in value]
+    elif isinstance(value, str):
+        result = re.sub(r"\$\{(\w+)\}", _env_var, value)
+    else:
+        result = value
+    return result
+
+
+def _env_var(match: re.Match[str]) -> str:
+    name = match[1]
+    if name not in os.environ:
+        raise ValueError(f"config.yaml uses ${{{name}}}, which is not set.")
+    return os.environ[name]
 
 
 def _model_from_env(model: Dict[str, object]) -> Dict[str, object]:

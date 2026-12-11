@@ -87,3 +87,14 @@ def _task_store(persistence: PersistenceConfig) -> TaskStore:
     else:
         store = InMemoryTaskStore()
     return store
+
+
+async def _close_persistence(checkpointer: object, store: TaskStore) -> None:
+    """Close what `init_checkpointer` and `_task_store` opened: an open
+    connection can keep the process from exiting."""
+    # the savers keep their connection or pool in `conn`
+    connection = getattr(checkpointer, "conn", None)
+    if connection is not None:
+        await connection.close()
+    if isinstance(store, DatabaseTaskStore):
+        await store.engine.dispose()

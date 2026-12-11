@@ -15,8 +15,8 @@ from langchain_mcp_adapters.sessions import (
 from pydantic import BaseModel, Field, field_validator, model_validator
 from typing_extensions import Self, deprecated
 
+from ...telemetry.privacy import TelemetryPrivacy, parse_privacy
 from ..logging import create_logger
-from ..telemetry.privacy import TelemetryPrivacy, parse_privacy
 
 logger = create_logger(__name__, "debug")
 
@@ -176,7 +176,7 @@ class TelemetrySettings(BaseModel):
     """OpenTelemetry settings (the enabling switch and exporter list).
 
     Named ``TelemetrySettings`` to avoid colliding with
-    ``bat.v1.telemetry.config.TelemetryConfig``. ``AgentApplication`` reads
+    ``bat.telemetry.config.TelemetryConfig``. ``AgentApplication`` reads
     these directly and feeds them to ``TelemetryConfig.from_settings``.
 
     Spans are fanned out to **every** entry in ``output``, e.g.::

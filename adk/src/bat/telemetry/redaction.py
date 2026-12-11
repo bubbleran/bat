@@ -44,7 +44,7 @@ from opentelemetry.trace import Status
 from .privacy import TelemetryPrivacy
 
 # Same sentinel OpenInference's TraceConfig writes.
-_REDACTED = "__BLOCKED__"
+REDACTED = "__BLOCKED__"
 
 
 def _hides(key: str, hide_tool_names: bool) -> bool:
@@ -69,12 +69,12 @@ def _hides(key: str, hide_tool_names: bool) -> bool:
     return hide_tool_names and any(part in key for part in tool_names)
 
 
-def _redact_attributes(
+def redact_attributes(
     attributes: Optional[Dict[str, object]],
     *,
     hide_tool_names: bool = False,
 ) -> Dict[str, object]:
-    """Replace content values with :data:`_REDACTED`, keeping the keys.
+    """Replace content values with :data:`REDACTED`, keeping the keys.
 
     Args:
         attributes (Optional[Dict[str, object]]): Span or event attributes.
@@ -82,12 +82,12 @@ def _redact_attributes(
             privacy level).
     """
     return {
-        key: _REDACTED if _hides(key, hide_tool_names) else value
+        key: REDACTED if _hides(key, hide_tool_names) else value
         for key, value in (attributes or {}).items()
     }
 
 
-class _RedactingSpanExporter(SpanExporter):
+class RedactingSpanExporter(SpanExporter):
     """Wrap an exporter, rewriting each span before it is handed over.
 
     Args:
@@ -111,22 +111,22 @@ class _RedactingSpanExporter(SpanExporter):
         status = span.status
         if self._privacy.hides_content:
             hide = self._privacy.hides_tool_names
-            attributes = _redact_attributes(attributes, hide_tool_names=hide)
+            attributes = redact_attributes(attributes, hide_tool_names=hide)
             events = [
                 Event(
                     event.name,
-                    _redact_attributes(event.attributes, hide_tool_names=hide),
+                    redact_attributes(event.attributes, hide_tool_names=hide),
                     timestamp=event.timestamp,
                 )
                 for event in span.events
             ]
             if status is not None and status.description:
-                status = Status(status.status_code, _REDACTED)
+                status = Status(status.status_code, REDACTED)
 
         name = span.name
         if self._privacy.hides_span_names:
             kind = attributes.get("openinference.span.kind")
-            name = str(kind) if kind else _REDACTED
+            name = str(kind) if kind else REDACTED
 
         # Rebuild rather than mutate: ReadableSpan is the exporter-facing
         # read-only view, and the live Span it came from is already ended.

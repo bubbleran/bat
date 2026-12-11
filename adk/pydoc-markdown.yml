@@ -53,10 +53,10 @@ renderer:
                 - bat.v1.prebuilt.call_agent_node.*
             - title: Telemetry
               contents:
-                - bat.v1.telemetry.config.*
-                - bat.v1.telemetry.privacy.*
-                - bat.v1.telemetry.setup.*
-                - bat.v1.telemetry.attributes.*
+                - bat.telemetry.config.*
+                - bat.telemetry.privacy.*
+                - bat.telemetry.setup.*
+                - bat.telemetry.attributes.*
             - title: Logging
               contents:
                 - bat.v1.logging.logging.*

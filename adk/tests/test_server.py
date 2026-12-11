@@ -1,5 +1,6 @@
 import asyncio
 import json
+import threading
 
 import httpx
 import pytest
@@ -9,8 +10,14 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.types import interrupt
 
-from bat.config import BATAgentConfig, EndpointConfig
+from bat.config import (
+    BATAgentConfig,
+    EndpointConfig,
+    PersistenceConfig,
+    SqliteConfig,
+)
 from bat.executor import BATAgentExecutor
+from bat.persistence import init_checkpointer
 from bat.server import BATAgentServer, load_agent_card, ping_route
 from bat.state import BATAgentState
 
@@ -21,14 +28,14 @@ def _card_file(tmp_path, card=CARD):
     return str(path)
 
 
-def _echo():
+def _echo(checkpointer=None):
     def echo(state):
         return {"messages": [AIMessage("echo " + state["messages"][-1].text)]}
 
     builder = StateGraph(MessagesState)
     builder.add_node(echo)
     builder.add_edge(START, "echo")
-    return builder.compile()
+    return builder.compile(checkpointer=checkpointer)
 
 
 def _server(tmp_path, port):
@@ -47,6 +54,38 @@ def test_card_interface_comes_from_the_endpoint(tmp_path):
     (interface,) = server.agent_card.supported_interfaces
     assert interface.url == "http://localhost:9300"
     assert interface.protocol_binding == "JSONRPC"
+
+
+def test_shutdown_closes_the_databases(tmp_path):
+    persistence = PersistenceConfig(
+        sqlite=SqliteConfig(file=str(tmp_path / "a.db"))
+    )
+    port = free_port()
+    config = BATAgentConfig(
+        endpoint=EndpointConfig(url="http://127.0.0.1", port=port),
+        persistence=persistence,
+    )
+    before = set(threading.enumerate())
+
+    async def main():
+        saver = await init_checkpointer(persistence)
+        executor = BATAgentExecutor(_echo(saver), "Echo")
+        server = BATAgentServer(agent_card("Echo"), config, executor)
+        async with (
+            serving(server.app, port) as url,
+            httpx.AsyncClient(timeout=10) as http,
+        ):
+            await http.post(
+                url, json=send_message("hi"), headers={"A2A-Version": "1.0"}
+            )
+
+    asyncio.run(main())
+
+    # An open SQLite connection keeps a worker thread that blocks the exit.
+    workers = set(threading.enumerate()) - before
+    for worker in workers:
+        worker.join(timeout=5)
+    assert not [worker for worker in workers if worker.is_alive()]
 
 
 def test_card_with_interfaces_is_rejected(tmp_path):

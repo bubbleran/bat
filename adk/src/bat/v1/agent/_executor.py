@@ -18,9 +18,9 @@ from a2a.utils.errors import (
 from google.protobuf.json_format import MessageToDict
 from typing_extensions import Any, override
 
+from ...telemetry import SpanKind, extract_context, get_tracer
+from ...telemetry import attributes as attrs
 from ..logging import create_logger
-from ..telemetry import SpanKind, extract_context, get_tracer
-from ..telemetry import attributes as attrs
 from .graph import AgentGraph
 from .state import AgentTaskResult
 

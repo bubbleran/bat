@@ -1,6 +1,7 @@
 import asyncio
 import os
-from typing import Optional
+from contextlib import asynccontextmanager
+from typing import AsyncIterator, Optional
 
 import uvicorn
 from a2a.helpers import get_message_text
@@ -21,7 +22,7 @@ from starlette.responses import JSONResponse
 from .a2a_stream import _check_answer
 from .config import BATAgentConfig, EndpointConfig
 from .executor import BATAgentExecutor
-from .persistence import _task_store
+from .persistence import _close_persistence, _task_store
 
 
 def load_agent_card(path: Optional[str] = None) -> AgentCard:
@@ -49,9 +50,15 @@ class BATAgentServer:
     ) -> None:
         self.port = agent_config.endpoint.port
         self.agent_card = _served_card(agent_card, agent_config.endpoint)
+        self._task_store = _task_store(agent_config.persistence)
+        self._checkpointer = (
+            executor.graph.checkpointer
+            if isinstance(executor, BATAgentExecutor)
+            else None
+        )
         handler = DefaultRequestHandlerV2(
             agent_executor=executor,
-            task_store=_task_store(agent_config.persistence),
+            task_store=self._task_store,
             agent_card=self.agent_card,
             extended_agent_card=self.agent_card,
             request_context_builder=(
@@ -64,8 +71,15 @@ class BATAgentServer:
             routes=[
                 *create_agent_card_routes(agent_card=self.agent_card),
                 *create_jsonrpc_routes(request_handler=handler, rpc_url="/"),
-            ]
+            ],
+            lifespan=self._lifespan,
         )
+
+    @asynccontextmanager
+    async def _lifespan(self, app: Starlette) -> AsyncIterator[None]:
+        """Close the checkpointer and the task store on shutdown."""
+        yield
+        await _close_persistence(self._checkpointer, self._task_store)
 
     async def serve(self) -> None:
         """Serve in the running event loop, the one that opened the graph's
