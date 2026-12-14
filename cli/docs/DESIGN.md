@@ -35,9 +35,9 @@ Every command first works out where it is. `find_blueprint_root()` returns the b
 
 ### Scaffolding (`create/`)
 
-`create/templates/agent/` and `create/templates/blueprint/` hold the files a new project gets, with `__KEY__` placeholders. `agent.py` and `blueprint.py` compute the values (names, port, model, the provider's `bat-adk` extra, the privacy floor, the graph's client fields), and `rendering.py` renders the files and writes them. A blueprint agent reuses the standalone agent's `agent.json` and graph templates, so both shapes generate the same agent code. Optional model settings (`reasoning_effort`, `service_tier`) aren't placeholders: after writing, the scaffold calls `set_config()`, the same function `bat set config` uses.
+`create/templates/agent/` and `create/templates/blueprint/` hold the files a new project gets, with `__KEY__` placeholders. `agent.py` and `blueprint.py` compute the values (names, port, model, the provider's `bat-adk` extra, the privacy floor), and `rendering.py` renders the files and writes them. A blueprint agent reuses the standalone agent's `agent.json` and graph templates, so both shapes generate the same agent code. Optional model settings (`reasoning_effort`, `service_tier`) aren't placeholders: after writing, the scaffold calls `set_config()`, the same function `bat set config` uses.
 
-Each LLM client is its own `*_client.py`. `llm_clients/__init__.py` is regenerated from the files on disk, so clients added later by `bat add client` are exported too. In a blueprint, `bat add agent` only has to edit `docker-compose.yaml`: it adds a service for each agent folder that has none. The Makefile, Dockerfile, PyInstaller spec and `__main__.py` find agents on the filesystem themselves.
+In a blueprint, `bat add agent` only has to edit `docker-compose.yaml`: it adds a service for each agent folder that has none. The Makefile, Dockerfile, PyInstaller spec and `__main__.py` find agents on the filesystem themselves.
 
 ### Settings (`set/settings.py`)
 
@@ -98,7 +98,7 @@ tasks.json ─► TaskSpec[]
 | `adapter.py` | One conversation with the agent over A2A, plus its trajectory. |
 | `trajectory.py` | Spans → `Trajectory`; renders it as text for the judge. |
 | `evaluator.py` | `verdict()`: the deterministic checks. |
-| `judge.py` | Rubric prompts, the `Judge` client, `score()`. |
+| `judge.py` | Rubric prompts, the `Judge` (its model from `bat.init_model`), `score()`. |
 | `metrics.py` | Aggregates episodes into `summary.json` and `metrics.json`. |
 | `plotter.py` | Charts from `metrics.json` files. |
 

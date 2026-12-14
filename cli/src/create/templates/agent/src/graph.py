@@ -1,49 +1,20 @@
-from bat.agent import AgentGraph, AgentState, AgentTaskResult, AgentTaskStatus
-from langgraph.graph import START, END
-from typing import Optional, Self
-from typing_extensions import override
+import bat
+from langchain.agents import create_agent
 
-__CLIENT_IMPORTS__
+SYSTEM_PROMPT = "TODO: say what this agent does and how it answers."
 
 
-class __AGENT_CLASS_NAME__AgentState(AgentState):
-    query: str
-    response: Optional[str] = None
-
-    @classmethod
-    @override
-    def from_query(
-        cls,
-        query: str,
-    ) -> Self:
-        return cls(query=query)
-
-    @override
-    def to_task_result(
-        self,
-    ) -> AgentTaskResult:
-        return AgentTaskResult(
-            task_status=(
-                AgentTaskStatus.AGENT_TASK_STATUS_COMPLETED
-                if self.response
-                else AgentTaskStatus.AGENT_TASK_STATUS_WORKING
-            ),
-            content=self.response or "Generating response...",
-        )
-
-
-class __AGENT_CLASS_NAME__AgentGraph(AgentGraph):
-    @override
-    def setup(
-        self,
-        config,
-    ) -> None:
-        #Client setup
-__CLIENT_SETUP__
-
-        # Graph wiring
-        self.graph_builder.add_edge(
-            START,
-            END,
-        )
-
+async def build_graph(config: bat.BATAgentConfig, checkpointer):
+    """The model of config.yaml, with the tools of its mcp-servers and
+    remote-agents; each one listed there must answer at startup."""
+    mcp = await bat.init_mcp_clients(config.mcp_servers)
+    tools = await bat.list_mcp_tools(mcp)
+    agents = await bat.init_a2a_clients(config.remote_agents)
+    for agent in agents.values():
+        tools.append(await agent.as_tool())
+    return create_agent(
+        bat.init_model(config.model),
+        tools,
+        system_prompt=SYSTEM_PROMPT,
+        checkpointer=checkpointer,
+    )

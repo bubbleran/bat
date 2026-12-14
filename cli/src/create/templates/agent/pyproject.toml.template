@@ -11,5 +11,7 @@ dependencies = [
     # must never be traced. The other extra is the provider's LangChain
     # integration -- the `langchain` metapackage does not ship them, so
     # dropping it leaves `init_chat_model` unable to build the model at all.
-    "bat-adk[__BAT_ADK_EXTRAS__]>=__BAT_ADK_VERSION__"
+    "bat-adk[__BAT_ADK_EXTRAS__]>=__BAT_ADK_VERSION__",
+    # __main__.py loads .env with it.
+    "python-dotenv>=1.0.1",
 ]

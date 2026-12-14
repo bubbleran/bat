@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import time
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,6 @@ from typing import Any
 from a2a.client import A2ACardResolver, ClientConfig, ClientFactory
 from a2a.helpers import get_stream_response_text, new_text_message
 from a2a.types import Role, SendMessageRequest, StreamResponse, TaskState
-from bat.logging import create_logger
 from httpx import AsyncClient
 
 from .contracts import (
@@ -27,7 +27,7 @@ from .trajectory import (
     tool_calls_from,
 )
 
-logger = create_logger(__name__, level="info")
+logger = logging.getLogger(__name__)
 
 
 def read_spans(paths: list[str]) -> list[dict[str, Any]]:

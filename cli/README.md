@@ -85,7 +85,6 @@ bat
 ├── init
 │   ├── agent
 │   │   ├── <name>
-│   │   ├── --clients, -c
 │   │   ├── --output-dir, -o
 │   │   ├── --force, -f
 │   │   ├── --port
@@ -100,12 +99,8 @@ bat
 │       ├── --force, -f
 │       └── --model-provider
 ├── add
-│   ├── client
-│   │   ├── <clients>
-│   │   └── --force, -f
 │   └── agent
 │       ├── <name>
-│       ├── --clients, -c
 │       ├── --port
 │       ├── --model
 │       ├── --model-provider
@@ -178,14 +173,15 @@ bat manifests composition-model --help
 
 ### 1. Create a new agent
 
+The agent's `src/graph.py` returns a LangChain `create_agent` with the model,
+MCP servers and remote agents of its `config.yaml`; `__main__.py` serves it
+with the bat-adk toolkit. Write the system prompt, or replace the graph.
+
 ```bash
 bat init agent my_agent
 
 # specific output directory
 bat init agent my_agent --output-dir .
-
-# pre-generate LLM clients
-bat init agent my_agent --clients reformulator,planner,executor
 
 # set the port/model/provider written to config.yaml
 bat init agent my_agent --port 9900 --model gpt-6-luna --model-provider openai
@@ -202,8 +198,7 @@ Agents live in a blueprint: one uv project, one image, one folder per agent.
 bat init blueprint my_blueprint
 cd my_blueprint
 
-# pre-generate LLM clients
-bat add agent netops --clients reformulator,planner,executor
+bat add agent netops
 
 # set the port/model/provider written to netops/config.yaml
 # (without --port: one past the highest port already used)
@@ -219,18 +214,7 @@ Agent names must be valid Python identifiers (`cluster_view`, not
 `cluster-view`). `bat add agent` also gives every agent a service in
 `docker-compose.yaml`.
 
-### 3. Add clients to an existing agent
-
-Run from the agent root (must contain `src/llm_clients/`):
-
-```bash
-bat add client planner,executor
-
-# overwrite existing files
-bat add client planner,executor --force
-```
-
-### 4. Update agent settings
+### 3. Update agent settings
 
 `bat set config` writes an agent's runtime values into its `config.yaml`
 (`endpoint.port`, `model.name`, `model.provider`, `model.reasoning_effort`,
@@ -255,7 +239,7 @@ provider. A reasoning effort is supported by gpt-5 and later.
 bat set image --docker-registry hub.bubbleran.com --repo orama/labs/my-agent
 ```
 
-### 5. Build and push a Docker image
+### 4. Build and push a Docker image
 
 `bat build` and `bat push` run the project's `make build` / `make push`
 (from an agent folder of a blueprint, the blueprint's), passing only the
@@ -293,7 +277,7 @@ Once `bat set image` has written them to the Makefile, `--docker-registry` and
 A project without a Makefile reads the same flags and shell variables; without
 a registry its image is `<name>:latest`, for this machine only.
 
-### 6. Run evaluation
+### 5. Run evaluation
 
 Run `eval` commands from an agent root — a standalone agent's, or an agent
 folder of a blueprint. From a blueprint's root, name the agent
@@ -353,12 +337,12 @@ Notes:
 - The agent gets the project's `.env` (the blueprint's, for a blueprint agent),
   as under `make <agent>`, so API keys go there (e.g. `OPENAI_API_KEY`); a
   variable already exported in the shell wins.
-- `bat eval run` refuses an agent whose `telemetry_privacy_floor` is above
-  `none`: its spans would hide what the eval reads. Set it to `"none"` while
-  you evaluate.
+- `bat eval run` refuses an agent whose privacy floor (the `privacy_floor`
+  its code passes to `bat.init_telemetry`) is above `none`: its spans would
+  hide what the eval reads. Set it to `"none"` while you evaluate.
 - `models` entries may also be written as `"<provider>:<model>"` strings.
 
-### 7. Plot evaluation metrics
+### 6. Plot evaluation metrics
 
 `bat eval plot` reads the `metrics.json` files produced by `eval run` and renders
 charts. Point `--folder` at an evaluation output directory; each sub-folder

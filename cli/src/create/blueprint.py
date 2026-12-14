@@ -8,21 +8,21 @@ creates it empty and ``bat add agent`` fills it in.
 from __future__ import annotations
 
 import keyword
+import tomllib
 from pathlib import Path
 
 import yaml
+from packaging.requirements import Requirement
+from packaging.version import Version
 
 from project import blueprint_agents, find_blueprint_root
 from set.settings import set_config
 
 from .agent import (
     BAT_ADK_VERSION,
-    agent_class_name,
     api_key_line,
     bat_adk_extras,
-    graph_substitutions,
     resolve_telemetry_privacy,
-    write_llm_clients,
 )
 from .agent import TEMPLATES_DIR as AGENT_TEMPLATES_DIR
 from .rendering import (
@@ -70,11 +70,43 @@ def create_blueprint_scaffold(
     return write_files(target_dir, files, force=True)
 
 
+def older_adk_warning(blueprint_root: Path) -> str | None:
+    """Why a new agent would not start: the blueprint allows a bat-adk
+    older than the toolkit the agent templates import."""
+    pyproject = (blueprint_root / "pyproject.toml").read_text(encoding="utf-8")
+    warning = None
+    for dependency in tomllib.loads(pyproject)["project"]["dependencies"]:
+        requirement = Requirement(dependency)
+        floors = [
+            Version(spec.version)
+            for spec in requirement.specifier
+            if spec.operator in (">=", ">", "~=")
+        ]
+        if (
+            requirement.name == "bat-adk"
+            and floors
+            and max(floors) < Version(BAT_ADK_VERSION)
+        ):
+            warning = (
+                f"{blueprint_root.name}/pyproject.toml asks for "
+                f"bat-adk{requirement.specifier}, but new agents need "
+                f">={BAT_ADK_VERSION}: raise it there and run `uv lock "
+                "--upgrade-package bat-adk`, or this agent will not start. "
+                "Agents on the previous API then import from bat.v1 "
+                "(bat.v1.agent, bat.v1.prebuilt, ...)."
+            )
+    return warning
+
+
 def _agent_port(blueprint_root: Path, name: str) -> int | None:
     config_path = blueprint_root / name / "config.yaml"
     data = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     port = (data.get("endpoint") or {}).get("port")
     return port if isinstance(port, int) else None
+
+
+def _ping_test(port: int) -> list[str]:
+    return ["CMD-SHELL", f"curl -fsS http://localhost:{port}/ping"]
 
 
 def _compose_service(blueprint_root: Path, name: str) -> dict:
@@ -98,7 +130,7 @@ def _compose_service(blueprint_root: Path, name: str) -> dict:
     port = _agent_port(blueprint_root, name)
     if port is not None:
         service["healthcheck"] = {
-            "test": ["CMD-SHELL", f"curl -fsS http://localhost:{port}/ping"],
+            "test": _ping_test(port),
             "interval": "5s",
             "timeout": "2s",
             "retries": 5,
@@ -127,6 +159,30 @@ def _add_compose_services(
     return path
 
 
+def update_compose_healthcheck(blueprint_root: Path, name: str) -> Path | None:
+    """Point agent ``name``'s compose healthcheck at the port in its
+    config.yaml, the rest of the file kept; None when nothing changed."""
+    path = blueprint_root / "docker-compose.yaml"
+    compose = None
+    if path.is_file():
+        compose = yaml.safe_load(path.read_text(encoding="utf-8"))
+    healthcheck = None
+    if isinstance(compose, dict):
+        service = (compose.get("services") or {}).get(name) or {}
+        healthcheck = service.get("healthcheck")
+    port = _agent_port(blueprint_root, name)
+    updated = None
+    if (
+        isinstance(healthcheck, dict)
+        and port is not None
+        and healthcheck.get("test") != _ping_test(port)
+    ):
+        healthcheck["test"] = _ping_test(port)
+        path.write_text(dump_yaml(compose), encoding="utf-8")
+        updated = path
+    return updated
+
+
 def _name_problem(name: str) -> str | None:
     """Why the dispatcher could not ``import`` ``name``, if it could not."""
     if "-" in name:
@@ -147,7 +203,6 @@ def add_agent_to_blueprint(
     port: int | None,
     model: str,
     model_provider: str,
-    clients: list[str] | None,
     force: bool,
     telemetry_privacy: str | None,
     reasoning_effort: str | None,
@@ -178,13 +233,11 @@ def add_agent_to_blueprint(
 
     substitutions = {
         "AGENT_NAME": directory,
-        "AGENT_CLASS_NAME": agent_class_name(name),
         "BLUEPRINT_NAME": blueprint_root.name,
         "PORT": str(port),
         "MODEL": model,
         "MODEL_PROVIDER": model_provider,
         "TELEMETRY_PRIVACY_FLOOR": floor,
-        **graph_substitutions(clients),
     }
     files = {
         template: render(TEMPLATES_DIR / "agent" / template, substitutions)
@@ -206,8 +259,5 @@ def add_agent_to_blueprint(
     )
     return [
         *written,
-        *write_llm_clients(
-            agent_dir / "src" / "llm_clients", clients=clients, force=force
-        ),
         _add_compose_services(blueprint_root, directory, replace=force),
     ]

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 from typer.testing import CliRunner
 
@@ -248,11 +249,12 @@ def test_eval_run_lets_the_shell_override_the_dotenv(
 
 
 def _write_app(agent: Path, floor: str) -> None:
+    """An app.py passing ``floor``, the arguments after the service name."""
     (agent / "app.py").write_text(
-        "from bat.agent import AgentApplication\n"
+        "import bat\n"
         "\n"
         "def run():\n"
-        f"    AgentApplication(telemetry_privacy_floor={floor}).run()\n",
+        f'    bat.init_telemetry(config, "netops", {floor})\n',
         encoding="utf-8",
     )
 
@@ -263,7 +265,7 @@ def test_eval_run_refuses_an_agent_whose_privacy_floor_is_above_none(
     """At `full` the spans hide prompts, results and tool names: the run
     would score answers only, with nothing to say why."""
     agent = _write_blueprint_with_agent(tmp_path)
-    _write_app(agent, '"full"')
+    _write_app(agent, 'privacy_floor="full"')
     captured: dict = {}
     _patch_eval(monkeypatch, captured, agent)
     monkeypatch.chdir(tmp_path)
@@ -273,15 +275,31 @@ def test_eval_run_refuses_an_agent_whose_privacy_floor_is_above_none(
     assert result.exit_code == 1
     assert "Can't evaluate netops" in result.output
     assert '"full" (netops/app.py:4)' in result.output
-    assert 'telemetry_privacy_floor="none"' in result.output
+    assert 'Set the floor to "none" there' in result.output
     assert "cmd" not in captured  # the agent was never started
+
+
+def test_eval_run_refuses_a_floor_passed_positionally(
+    tmp_path, monkeypatch
+) -> None:
+    agent = _write_blueprint_with_agent(tmp_path)
+    _write_app(agent, '"content"')
+    captured: dict = {}
+    _patch_eval(monkeypatch, captured, agent)
+    monkeypatch.chdir(tmp_path)
+
+    result = runner.invoke(app, ["eval", "run", "netops"])
+
+    assert result.exit_code == 1
+    assert '"content" (netops/app.py:4)' in result.output
+    assert "cmd" not in captured
 
 
 def test_eval_run_accepts_a_privacy_floor_of_none(
     tmp_path, monkeypatch
 ) -> None:
     agent = _write_blueprint_with_agent(tmp_path)
-    _write_app(agent, '"none"')
+    _write_app(agent, 'privacy_floor="none"')
     captured: dict = {}
     _patch_eval(monkeypatch, captured, agent)
     monkeypatch.chdir(tmp_path)
@@ -296,7 +314,7 @@ def test_eval_run_warns_when_it_cannot_read_the_privacy_floor(
     tmp_path, monkeypatch
 ) -> None:
     agent = _write_blueprint_with_agent(tmp_path)
-    _write_app(agent, "FLOOR")
+    _write_app(agent, "privacy_floor=FLOOR")
     captured: dict = {}
     _patch_eval(monkeypatch, captured, agent)
     monkeypatch.chdir(tmp_path)
@@ -308,7 +326,8 @@ def test_eval_run_warns_when_it_cannot_read_the_privacy_floor(
     assert "cmd" in captured
 
 
-# What bat-adk prints last when a required remote agent does not answer.
+# What the previous bat-adk API prints last when a remote agent does not
+# answer.
 CARD_ERROR = (
     "ValueError: Failed to load and validate agent configuration: Network "
     "communication error fetching agent card from "
@@ -338,18 +357,27 @@ def _run_an_agent_that_stops(tmp_path, monkeypatch, last_line: str):
     return agent, runner.invoke(app, ["eval", "run", "netops"])
 
 
+@pytest.mark.parametrize(
+    "last_line",
+    [
+        CARD_ERROR,
+        "ConnectionError: Agent 'Hermes' does not answer: All connection "
+        "attempts failed",
+    ],
+    ids=["previous-api", "toolkit"],
+)
 def test_eval_run_explains_an_agent_that_stops_on_a_missing_dependency(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, last_line
 ) -> None:
-    agent, result = _run_an_agent_that_stops(tmp_path, monkeypatch, CARD_ERROR)
+    agent, result = _run_an_agent_that_stops(tmp_path, monkeypatch, last_line)
 
     assert result.exit_code == 1
     assert "netops stopped before it was ready (exit code 1)" in result.output
-    assert "http://localhost:9301/.well-known/agent-card.json" in result.output
-    assert "`required: false` in netops/config.yaml" in result.output
+    assert last_line in result.output
+    assert "remove it from netops/config.yaml" in result.output
     log = agent / "eval" / "output" / "T0" / "agent-0.log"
     assert str(log) in result.output
-    assert CARD_ERROR in log.read_text(encoding="utf-8")
+    assert last_line in log.read_text(encoding="utf-8")
 
 
 def test_eval_run_reports_any_other_startup_error_without_the_hint(
@@ -361,4 +389,4 @@ def test_eval_run_reports_any_other_startup_error_without_the_hint(
 
     assert result.exit_code == 1
     assert error in result.output
-    assert "required: false" not in result.output
+    assert "remove it from" not in result.output
