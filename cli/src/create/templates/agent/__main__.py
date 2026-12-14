@@ -1,11 +1,14 @@
 import asyncio
 
 import bat
+from dotenv import load_dotenv
 
 from src.graph import build_graph
 
 
 async def main() -> None:
+    # First: config.yaml's ${VAR} and the API keys may come from .env.
+    load_dotenv()
     config = bat.load_agent_config()
     card = bat.load_agent_card(config.agent_card)
     bat.init_telemetry(

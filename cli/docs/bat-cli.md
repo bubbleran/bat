@@ -118,7 +118,7 @@ There is no manifest and no blueprint-level `config.yaml`. **A blueprint is reco
 
 ```bash
 uv run . netops    # reads netops/config.yaml
-make netops        # the same, with .env loaded
+make netops        # the same
 ```
 
 An agent's name becomes a Python package, so it must be a valid identifier: `cluster_view` is fine, `cluster-view` is rejected.
@@ -142,7 +142,7 @@ The image installs from the lockfile (`uv sync --frozen`), so a blueprint needs 
 `bat init agent <name>` produces a complete, runnable agent project: `agent.json`, `config.yaml`, `pyproject.toml`, a `Dockerfile` and `Makefile`, a `.env`, `__main__.py` and a `src/` package with the graph.
 
 - `src/graph.py` has `build_graph(config, checkpointer)`, which returns LangChain's `create_agent` with the model of `config.yaml`, the tools of its `mcp-servers`, and its `remote-agents` as tools. Write the system prompt there, or return a graph of your own.
-- `__main__.py` is the toolkit's async `main`: it loads `config.yaml` and the card, starts telemetry, opens the checkpointer of `persistence` (`memory` in a new agent), and serves the graph with `bat.BATAgentExecutor` and `bat.BATAgentServer`, plus `/ping` for the healthcheck.
+- `__main__.py` is the toolkit's async `main`: it loads `.env` (a variable set in the shell wins), `config.yaml` and the card, starts telemetry, opens the checkpointer of `persistence` (`memory` in a new agent), and serves the graph with `bat.BATAgentExecutor` and `bat.BATAgentServer`, plus `/ping` for the healthcheck.
 
 The flags fill in the generated files:
 
@@ -173,7 +173,7 @@ The floor also applies under `bat eval`, which is why the eval refuses agents wi
 
 The `set` commands update one file in place and leave everything else alone:
 
-- **`bat set config`** writes an agent's runtime values (`--port`, `--model`, `--model-provider`, `--reasoning-effort`, `--service-tier`) into its `config.yaml`, keeping comments and structure. It acts on the agent you are in, or on the one you name from the blueprint root: `bat set config netops --port 9309`.
+- **`bat set config`** writes an agent's runtime values (`--port`, `--model`, `--model-provider`, `--reasoning-effort`, `--service-tier`) into its `config.yaml`, keeping comments and structure. It acts on the agent you are in, or on the one you name from the blueprint root: `bat set config netops --port 9309`. In a blueprint, `--port` also moves the agent's docker-compose healthcheck.
 - **`bat set image`** writes `--docker-registry` and `--repo` into the project's `Makefile` as `DOCKER_REGISTRY` / `REPO` (the blueprint's Makefile, when run from one of its agent folders), where both `make build` and `bat build` read them. Team-wide settings belong there, committed; the gitignored `.env` holds secrets only. A Makefile without `DOCKER_REGISTRY ?=` / `REPO ?=` lines names its image some other way, so the command refuses rather than guess.
 
 Both need at least one value to set, so they never silently do nothing.

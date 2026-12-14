@@ -110,6 +110,30 @@ def test_set_config_names_an_agent_from_the_blueprint_root(
     assert _port(root / "hermes") == hermes_port
 
 
+def test_set_config_moves_the_compose_healthcheck(
+    tmp_path, monkeypatch
+) -> None:
+    root = _blueprint(tmp_path, monkeypatch, "netops", "hermes")
+    compose_path = root / "docker-compose.yaml"
+    compose = yaml.safe_load(compose_path.read_text(encoding="utf-8"))
+    compose["services"]["netops"]["depends_on"] = ["hermes"]
+    compose_path.write_text(yaml.safe_dump(compose), encoding="utf-8")
+    hermes_test = compose["services"]["hermes"]["healthcheck"]["test"]
+
+    result = runner.invoke(app, ["set", "config", "netops", "--port", "9999"])
+
+    assert result.exit_code == 0, result.output
+    services = yaml.safe_load(compose_path.read_text(encoding="utf-8"))[
+        "services"
+    ]
+    assert services["netops"]["healthcheck"]["test"] == [
+        "CMD-SHELL",
+        "curl -fsS http://localhost:9999/ping",
+    ]
+    assert services["netops"]["depends_on"] == ["hermes"]
+    assert services["hermes"]["healthcheck"]["test"] == hermes_test
+
+
 def test_set_config_at_the_blueprint_root_needs_an_agent(
     tmp_path, monkeypatch
 ) -> None:

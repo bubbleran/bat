@@ -105,6 +105,10 @@ def _agent_port(blueprint_root: Path, name: str) -> int | None:
     return port if isinstance(port, int) else None
 
 
+def _ping_test(port: int) -> list[str]:
+    return ["CMD-SHELL", f"curl -fsS http://localhost:{port}/ping"]
+
+
 def _compose_service(blueprint_root: Path, name: str) -> dict:
     """One image for the whole blueprint; the command selects the agent.
 
@@ -126,7 +130,7 @@ def _compose_service(blueprint_root: Path, name: str) -> dict:
     port = _agent_port(blueprint_root, name)
     if port is not None:
         service["healthcheck"] = {
-            "test": ["CMD-SHELL", f"curl -fsS http://localhost:{port}/ping"],
+            "test": _ping_test(port),
             "interval": "5s",
             "timeout": "2s",
             "retries": 5,
@@ -153,6 +157,30 @@ def _add_compose_services(
     compose["services"] = services
     path.write_text(dump_yaml(compose), encoding="utf-8")
     return path
+
+
+def update_compose_healthcheck(blueprint_root: Path, name: str) -> Path | None:
+    """Point agent ``name``'s compose healthcheck at the port in its
+    config.yaml, the rest of the file kept; None when nothing changed."""
+    path = blueprint_root / "docker-compose.yaml"
+    compose = None
+    if path.is_file():
+        compose = yaml.safe_load(path.read_text(encoding="utf-8"))
+    healthcheck = None
+    if isinstance(compose, dict):
+        service = (compose.get("services") or {}).get(name) or {}
+        healthcheck = service.get("healthcheck")
+    port = _agent_port(blueprint_root, name)
+    updated = None
+    if (
+        isinstance(healthcheck, dict)
+        and port is not None
+        and healthcheck.get("test") != _ping_test(port)
+    ):
+        healthcheck["test"] = _ping_test(port)
+        path.write_text(dump_yaml(compose), encoding="utf-8")
+        updated = path
+    return updated
 
 
 def _name_problem(name: str) -> str | None:

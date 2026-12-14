@@ -5,7 +5,9 @@ description = "__BLUEPRINT_DESCRIPTION__"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "bat-adk[__BAT_ADK_EXTRAS__]>=__BAT_ADK_VERSION__"
+    "bat-adk[__BAT_ADK_EXTRAS__]>=__BAT_ADK_VERSION__",
+    # Each agent's app.py loads .env with it.
+    "python-dotenv>=1.0.1",
 ]
 
 [dependency-groups]

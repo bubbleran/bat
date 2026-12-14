@@ -1,3 +1,4 @@
+import logging
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from create.blueprint import (
     add_agent_to_blueprint,
     create_blueprint_scaffold,
     older_adk_warning,
+    update_compose_healthcheck,
 )
 from eval.commands import eval_init, eval_plot, eval_run, eval_show
 from image import build_image, project_dir, push_image
@@ -20,6 +22,13 @@ from project import (
     resolve_agent_target,
 )
 from set.settings import set_config, set_image
+
+# bat-adk configures no logging: the CLI shows the eval engine's progress.
+logging.basicConfig(
+    format="%(levelname)-8s %(asctime)s - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+logging.getLogger("eval").setLevel(logging.INFO)
 
 _BANNER = r"""
  ____    _  _____    ____ _     ___
@@ -356,6 +365,16 @@ def set_agent_config(
         f"Updated: {target.config_path.resolve()}", fg=typer.colors.GREEN
     )
     typer.echo(f"Keys updated: {', '.join(updated)}")
+    compose = None
+    if port is not None and target.agent_name is not None:
+        compose = update_compose_healthcheck(
+            target.project_root, target.agent_name
+        )
+    if compose is not None:
+        typer.secho(
+            f"Updated: {compose.resolve()} (healthcheck port)",
+            fg=typer.colors.GREEN,
+        )
 
 
 @set_app.command("image")

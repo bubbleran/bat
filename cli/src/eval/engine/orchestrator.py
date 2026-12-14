@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from pathlib import Path
 from typing import Any
-
-from bat.logging import create_logger
 
 from .adapter import run_task
 from .contracts import EpisodeResult, EpisodeVerdict, JudgeSpec, TaskSpec
@@ -14,7 +13,7 @@ from .evaluator import verdict
 from .judge import score
 from .metrics import metrics, summary
 
-logger = create_logger(__name__, level="info")
+logger = logging.getLogger(__name__)
 
 
 def load_tasks(path: Path) -> list[TaskSpec]:

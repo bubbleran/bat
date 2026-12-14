@@ -50,7 +50,7 @@ def floor_given_to_telemetry(monkeypatch):
         monkeypatch.syspath_prepend(str(project_root))
         monkeypatch.chdir(project_root)
         # The generated .env must not leak into os.environ.
-        monkeypatch.setattr("bat.config.load_dotenv", lambda: None)
+        monkeypatch.setattr("dotenv.load_dotenv", lambda: None)
         monkeypatch.setattr("bat.init_telemetry", init_telemetry)
         if agent is not None:
             touched.add(agent)

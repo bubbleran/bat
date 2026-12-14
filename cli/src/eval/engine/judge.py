@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Any
 
 import bat
 from bat.config import ModelConfig
-from bat.logging import create_logger
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, Field
@@ -22,7 +22,7 @@ from .contracts import (
 )
 from .trajectory import render_trajectory
 
-logger = create_logger(__name__, level="info")
+logger = logging.getLogger(__name__)
 
 TRAJECTORY_LEGEND = "\n".join(
     [
