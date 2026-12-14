@@ -36,12 +36,11 @@ Levels
     considered proprietary.
 """
 
+import logging
 from enum import IntEnum
 from typing import Literal
 
-from ..logging import create_logger
-
-logger = create_logger(__name__, "debug")
+logger = logging.getLogger(__name__)
 TelemetryPrivacyLevel = Literal["none", "content", "names", "full"]
 """`TelemetryPrivacyLevel` is a type alias for the names of the
 `TelemetryPrivacy` levels, as written in config.yaml.

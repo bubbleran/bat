@@ -102,9 +102,7 @@ def test_exporter_redacts_tool_content_but_keeps_span_name():
 def test_span_names_replaced_by_openinference_kind():
     cap = _CapturingExporter()
     exp = RedactingSpanExporter(cap, privacy=TelemetryPrivacy.NAMES)
-    exp.export(
-        [_span("classify_intent", {"openinference.span.kind": "CHAIN"})]
-    )
+    exp.export([_span("classify_intent", {"openinference.span.kind": "CHAIN"})])
 
     (got,) = cap.spans
     assert got.name == "CHAIN"
@@ -203,9 +201,9 @@ def test_error_messages_are_redacted_as_content():
     )
     delegate = _CapturingExporter()
 
-    RedactingSpanExporter(
-        delegate, privacy=TelemetryPrivacy.CONTENT
-    ).export([span])
+    RedactingSpanExporter(delegate, privacy=TelemetryPrivacy.CONTENT).export(
+        [span]
+    )
 
     out = delegate.spans[0]
     assert out.status.status_code is StatusCode.ERROR

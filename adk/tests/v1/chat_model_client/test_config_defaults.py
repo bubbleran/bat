@@ -2,7 +2,7 @@
 
 import pytest
 
-from bat.chat_model_client import ChatModelClientConfig
+from bat.v1.chat_model_client import ChatModelClientConfig
 
 _MODEL_ENV_VARS = ("MODEL", "MODEL_PROVIDER", "BASE_URL")
 

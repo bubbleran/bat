@@ -2,8 +2,8 @@ import asyncio
 
 from a2a.types import Message
 
-from bat.agent import AgentTaskResult, AgentTaskStatus
-from bat.prebuilt import CallAgentNode
+from bat.v1.agent import AgentTaskResult, AgentTaskStatus
+from bat.v1.prebuilt import CallAgentNode
 
 
 async def _unreachable(agent_card, message):

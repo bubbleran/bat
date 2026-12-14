@@ -1,7 +1,4 @@
-from .client import ChatModelClient
-from .config import ChatModelClientConfig
+from bat.v1._moved import _warn_moved
+from bat.v1.chat_model_client import *  # noqa: F403
 
-__all__ = [
-    "ChatModelClient",
-    "ChatModelClientConfig",
-]
+_warn_moved(__name__)

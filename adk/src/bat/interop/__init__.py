@@ -1,5 +1,4 @@
-from .nvidia_nat import NATConnector
+from bat.v1._moved import _warn_moved
+from bat.v1.interop import *  # noqa: F403
 
-__all__ = [
-    "NATConnector",
-]
+_warn_moved(__name__)

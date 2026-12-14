@@ -1,64 +1,21 @@
 import atexit
 import contextlib
-from typing import Any, Dict, Optional
+import logging
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
-from ..logging import create_logger
+from opentelemetry import propagate, trace
+from opentelemetry.trace import Span, Status, StatusCode, Tracer
+
 from .attributes import OPENINFERENCE_PROJECT_NAME
 from .config import TelemetryConfig
+from .privacy import TelemetryPrivacyLevel, resolve_privacy
 
-logger = create_logger(__name__, "debug")
+if TYPE_CHECKING:
+    from ..config import BATAgentConfig
 
-try:
-    from opentelemetry import propagate, trace
-    from opentelemetry.trace import SpanKind, Status, StatusCode
-except ImportError:  # pragma: no cover - exercised only without the extra
-    propagate = None  # type: ignore[assignment]
-    trace = None  # type: ignore[assignment]
-    Status = StatusCode = None  # type: ignore[assignment,misc]
-
-    class SpanKind:  # type: ignore[no-redef]
-        """Minimal stand-in so callers can reference SpanKind anywhere."""
-
-        INTERNAL = 0
-        SERVER = 1
-        CLIENT = 2
-        PRODUCER = 3
-        CONSUMER = 4
-
+logger = logging.getLogger(__name__)
 
 _provider = None
-
-
-# --- No-op fallbacks (used when OTel is not installed) ---------------------
-class _NoopSpan:
-    def set_attribute(self, *args: Any, **kwargs: Any) -> None:
-        pass
-
-    def set_status(self, *args: Any, **kwargs: Any) -> None:
-        pass
-
-    def record_exception(self, *args: Any, **kwargs: Any) -> None:
-        pass
-
-    def add_event(self, *args: Any, **kwargs: Any) -> None:
-        pass
-
-    def end(self, *args: Any, **kwargs: Any) -> None:
-        pass
-
-    def __enter__(self) -> "_NoopSpan":
-        return self
-
-    def __exit__(self, *args: Any) -> bool:
-        return False
-
-
-class _NoopTracer:
-    def start_as_current_span(self, *args: Any, **kwargs: Any) -> _NoopSpan:
-        return _NoopSpan()
-
-    def start_span(self, *args: Any, **kwargs: Any) -> _NoopSpan:
-        return _NoopSpan()
 
 
 def setup_telemetry(config: Optional[TelemetryConfig] = None) -> bool:
@@ -82,8 +39,6 @@ def setup_telemetry(config: Optional[TelemetryConfig] = None) -> bool:
         return False
 
     try:
-        if trace is None:
-            raise ImportError
         from openinference.instrumentation import TraceConfig
         from openinference.instrumentation.langchain import (
             LangChainInstrumentor,
@@ -138,9 +93,7 @@ def setup_telemetry(config: Optional[TelemetryConfig] = None) -> bool:
         elif spec.kind == "otlp":
             otlp = OTLPSpanExporter(endpoint=spec.traces_endpoint)
             _add(BatchSpanProcessor, otlp)
-            logger.info(
-                "Telemetry: OTLP exporter -> %s.", spec.traces_endpoint
-            )
+            logger.info("Telemetry: OTLP exporter -> %s.", spec.traces_endpoint)
 
     logger.info(
         "Telemetry enabled (%d exporter(s), service=%s, privacy=%s).",
@@ -179,26 +132,22 @@ def shutdown_telemetry() -> None:
     _provider = None
 
 
-def mark_span_error(span: Any, description: str) -> None:
+def mark_span_error(span: Span, description: str) -> None:
     """Set ``span``'s status to ERROR, saying why.
 
     Trace readers (the eval engine, Phoenix) key off the status, not the
-    recorded exception. A no-op without the telemetry extra.
+    recorded exception.
     """
-    if Status is None:
-        return
     span.set_status(Status(StatusCode.ERROR, description))
 
 
-def get_tracer(name: str) -> Any:
-    """Return a tracer for ``name``; a no-op one without the telemetry extra.
+def get_tracer(name: str) -> Tracer:
+    """Return a tracer for ``name``.
 
     OTel's tracer is a proxy that starts recording once
     :func:`setup_telemetry` installs the provider, so a module-level
     ``tracer = get_tracer(__name__)`` captured at import time still works.
     """
-    if trace is None:
-        return _NoopTracer()
     return trace.get_tracer(name)
 
 
@@ -228,3 +177,24 @@ def extract_context(carrier: Dict[str, str]) -> Optional[Any]:
 def is_enabled() -> bool:
     """Whether telemetry has been successfully initialized."""
     return _provider is not None
+
+
+def init_telemetry(
+    config: "BATAgentConfig",
+    service_name: str,
+    privacy_floor: TelemetryPrivacyLevel = "none",
+) -> bool:
+    """Set up OpenTelemetry from config.yaml's `telemetry` section. The
+    agent's `privacy_floor` can only raise the level config.yaml asks for."""
+    settings = config.telemetry
+    privacy = resolve_privacy(settings.privacy, privacy_floor)
+    if privacy > settings.privacy:
+        logger.info(
+            "Telemetry: privacy level raised to %s by the agent's floor "
+            "(config.yaml asked for %s).",
+            privacy.name.lower(),
+            settings.privacy.name.lower(),
+        )
+    return setup_telemetry(
+        TelemetryConfig.from_telemetry_settings(settings, privacy, service_name)
+    )

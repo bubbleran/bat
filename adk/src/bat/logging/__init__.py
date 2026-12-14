@@ -1,5 +1,4 @@
-from .logging import create_logger
+from bat.v1._moved import _warn_moved
+from bat.v1.logging import *  # noqa: F403
 
-__all__ = [
-    "create_logger",
-]
+_warn_moved(__name__)

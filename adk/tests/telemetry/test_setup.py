@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 
 from bat.telemetry import setup as setup_mod
@@ -22,22 +24,10 @@ def test_setup_disables_without_crashing_when_enabled_but_otel_missing(
     agent keeps serving requests instead of raising to the caller.
     """
     cfg = TelemetryConfig(enabled=True, service_name="test-agent")
-    # Simulate the ``telemetry`` extra not being installed.
-    monkeypatch.setattr(setup_mod, "trace", None)
-    monkeypatch.setattr(setup_mod, "propagate", None)
+    # Simulate the ``telemetry`` extra (the SDK) not being installed.
+    monkeypatch.setitem(sys.modules, "opentelemetry.sdk.trace", None)
 
     assert setup_telemetry(config=cfg) is False
-    assert setup_mod.is_enabled() is False
-
-
-def test_setup_disabled_does_not_raise_without_otel(monkeypatch):
-    """Telemetry off stays import-safe even when OpenTelemetry is absent."""
-    cfg = TelemetryConfig(enabled=False, service_name="test-agent")
-    monkeypatch.setattr(setup_mod, "trace", None)
-    monkeypatch.setattr(setup_mod, "propagate", None)
-
-    assert setup_telemetry(config=cfg) is False
-    assert setup_mod.is_enabled() is False
 
 
 def test_project_name_sets_resource_attribute():
@@ -67,7 +57,10 @@ def test_no_project_name_omits_resource_attribute():
     )
     try:
         assert setup_telemetry(config=cfg) is True
-        assert OPENINFERENCE_PROJECT_NAME not in setup_mod._provider.resource.attributes
+        assert (
+            OPENINFERENCE_PROJECT_NAME
+            not in setup_mod._provider.resource.attributes
+        )
     finally:
         setup_mod.shutdown_telemetry()
 

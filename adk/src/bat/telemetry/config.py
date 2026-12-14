@@ -1,10 +1,15 @@
+import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-from ..logging import create_logger
+from typing_extensions import deprecated
+
 from .privacy import TelemetryPrivacy, parse_privacy
 
-logger = create_logger(__name__, "debug")
+if TYPE_CHECKING:
+    from ..config import TelemetryOutputConfig, TelemetrySettings
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_SERVICE_NAME = "bat-agent"
 # Arize Phoenix listens on :6006 by default and ingests OTLP/HTTP at /v1/traces.
@@ -46,6 +51,20 @@ def _exporter_spec(output: Dict[str, Any]) -> Optional[ExporterSpec]:
     return None
 
 
+def _output_exporter(output: "TelemetryOutputConfig") -> ExporterSpec:
+    """Resolve one validated ``telemetry.output`` entry."""
+    if output.type == "local":
+        file_path = output.file_path or DEFAULT_FILE_PATH
+        spec = ExporterSpec(kind="file", file_path=file_path)
+    elif output.type == "remote":
+        base = output.endpoint or DEFAULT_COLLECTOR_ENDPOINT
+        endpoint = base.rstrip("/") + "/v1/traces"
+        spec = ExporterSpec(kind="otlp", traces_endpoint=endpoint)
+    else:
+        spec = ExporterSpec(kind="console")
+    return spec
+
+
 @dataclass
 class TelemetryConfig:
     """Resolved telemetry settings.
@@ -70,6 +89,34 @@ class TelemetryConfig:
         self.privacy = parse_privacy(self.privacy)
 
     @classmethod
+    def from_telemetry_settings(
+        cls,
+        settings: "TelemetrySettings",
+        privacy: TelemetryPrivacy,
+        default_service_name: str,
+    ) -> "TelemetryConfig":
+        """Build a :class:`TelemetryConfig` from config.yaml's validated
+        ``telemetry`` section at ``privacy``, the agent's floor applied.
+        ``service_name`` falls back to ``default_service_name`` (the agent
+        card name), then ``DEFAULT_SERVICE_NAME``."""
+        return cls(
+            enabled=bool(settings.output),
+            service_name=(
+                settings.service_name
+                or default_service_name
+                or DEFAULT_SERVICE_NAME
+            ),
+            project_name=settings.project_name,
+            privacy=privacy,
+            exporters=[_output_exporter(output) for output in settings.output],
+        )
+
+    @classmethod
+    @deprecated(
+        "TelemetryConfig.from_settings is deprecated and will be removed in "
+        "the next release: use TelemetryConfig.from_telemetry_settings.",
+        category=FutureWarning,
+    )
     def from_settings(
         cls,
         *,

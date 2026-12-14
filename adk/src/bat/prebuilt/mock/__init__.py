@@ -1,9 +1,4 @@
-from .mock_call_agent_node import MockCallAgentNode
-from .mock_prebuilt_workflow import MockPrebuiltWorkflow
-from .mock_react_loop import MockReActLoop
+from bat.v1._moved import _warn_moved
+from bat.v1.prebuilt.mock import *  # noqa: F403
 
-__all__ = [
-    "MockCallAgentNode",
-    "MockPrebuiltWorkflow",
-    "MockReActLoop",
-]
+_warn_moved(__name__)

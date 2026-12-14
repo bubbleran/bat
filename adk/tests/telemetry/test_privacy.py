@@ -1,14 +1,14 @@
 """Tests for the telemetry privacy floor.
 
 ``resolve_privacy`` takes the ``max`` of what ``config.yaml`` asked for and
-the floor the agent set in its own source (``AgentApplication(...,
-telemetry_privacy_floor=...)``). The floor is frozen into the packaged
+the floor the agent set in its own source (``bat.init_telemetry(...,
+privacy_floor=...)``). The floor is frozen into the packaged
 binary, so a replaced ``config.yaml`` can raise the level but never lower it.
 """
 
 import pytest
 
-from bat.telemetry import TelemetryPrivacy, resolve_privacy
+from bat.telemetry.privacy import TelemetryPrivacy, resolve_privacy
 
 
 def test_default_floor_leaves_config_alone():

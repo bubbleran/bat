@@ -91,9 +91,9 @@ def test_exporter_writes_one_json_object_per_line(tmp_path):
 
 
 def test_exporter_returns_success():
-    from opentelemetry.sdk.trace.export import SpanExportResult
-
     import tempfile
+
+    from opentelemetry.sdk.trace.export import SpanExportResult
 
     with tempfile.TemporaryDirectory() as d:
         exporter = JsonFileSpanExporter(f"{d}/spans.jsonl")

@@ -42,7 +42,8 @@ class JsonFileSpanExporter(SpanExporter):
         parent = os.path.dirname(path)
         if parent:
             os.makedirs(parent, exist_ok=True)
-        self._file = open(path, "a", encoding="utf-8")
+        # Open until shutdown(): every export appends to it.
+        self._file = open(path, "a", encoding="utf-8")  # noqa: SIM115
 
     def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
         try:

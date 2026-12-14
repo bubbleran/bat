@@ -5,8 +5,8 @@ import pytest
 from a2a.types import Task, TaskArtifactUpdateEvent, TaskStatusUpdateEvent
 from a2a.utils.errors import InternalError
 
-from bat.agent import AgentTaskResult, AgentTaskStatus
-from bat.agent._executor import MinimalAgentExecutor
+from bat.v1.agent import AgentTaskResult, AgentTaskStatus
+from bat.v1.agent._executor import MinimalAgentExecutor
 
 
 class _Graph:

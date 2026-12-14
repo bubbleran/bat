@@ -10,14 +10,14 @@ from langgraph.types import interrupt
 from pydantic import BaseModel, Field, model_validator
 from typing_extensions import Self, override
 
-from bat.agent import (
+from bat.v1.agent import (
     AgentConfig,
     AgentGraph,
     AgentState,
     AgentTaskResult,
     AgentTaskStatus,
 )
-from bat.prebuilt import ReActLoop
+from bat.v1.prebuilt import ReActLoop
 
 WORKING = AgentTaskStatus.AGENT_TASK_STATUS_WORKING
 COMPLETED = AgentTaskStatus.AGENT_TASK_STATUS_COMPLETED

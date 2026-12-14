@@ -1,3 +1,5 @@
+from opentelemetry.trace import SpanKind
+
 from . import attributes
 from .config import ExporterSpec, TelemetryConfig
 from .privacy import (
@@ -7,9 +9,9 @@ from .privacy import (
     resolve_privacy,
 )
 from .setup import (
-    SpanKind,
     extract_context,
     get_tracer,
+    init_telemetry,
     inject_context,
     is_enabled,
     mark_span_error,
@@ -26,6 +28,7 @@ __all__ = [
     "attributes",
     "extract_context",
     "get_tracer",
+    "init_telemetry",
     "inject_context",
     "is_enabled",
     "mark_span_error",
