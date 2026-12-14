@@ -15,7 +15,7 @@ class ExpectedToolCall(BaseModel):
 
 
 class ExpectedAgentCall(BaseModel):
-    agent: str  # the called agent's card name
+    agent: str  # its name under remote-agents in the caller's config.yaml
     times: int = 1
 
 

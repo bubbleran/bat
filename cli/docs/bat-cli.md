@@ -349,7 +349,7 @@ Paths are relative to the agent's directory. A model or the judge may also take 
 - **`status`** — the expected final A2A status: `completed` (the default), `input-required`, `working` or `error`; `null` skips the check.
 - **`output_must_contain`** — phrases that must appear verbatim in the final answer (the last turn's).
 - **`tool_calls`** — tools the agent must call, by `name` and an **argument subset** (only the keys you give must match), at least `times` times (default 1). Tools called by other agents count too.
-- **`agent_calls`** — other agents it must call, by their card name, at least `times` times.
+- **`agent_calls`** — other agents it must call, by the `name` this agent's `config.yaml` gives them under `remote-agents` (exact, case-sensitive), at least `times` times.
 - **`max_model_calls`** / **`max_tokens`** — upper bounds for the whole conversation, called agents included; they catch a runaway loop that still ends well.
 - **`no_errors`** — fail if any step failed (a model, tool or agent call, a graph node), even if the agent recovered.
 - **`expected_outcome`** — free text for the LLM judge; it is not string-matched.
